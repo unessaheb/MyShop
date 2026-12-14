@@ -1,0 +1,16 @@
+{
+    "products": [],
+    "orders": [],
+    "chats": [],
+    "settings": {
+        "shop_name": "جورواجور",
+        "phone": "09123456789",
+        "address": "آدرس فروشگاه شما",
+        "card": "6037-XXXX-XXXX-XXXX",
+        "owner": "نام صاحب کارت",
+        "post_in": 50000,
+        "post_out": 80000,
+        "ad_text": "",
+        "ad_img": ""
+    }
+}
