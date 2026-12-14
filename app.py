@@ -18,34 +18,45 @@ DB_FILE_URL = f"https://api.github.com/repos/{GITHUB_USER}/{GITHUB_REPO}/content
 HEADERS = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
 def load_db():
-    try:
-        res = requests.get(DB_FILE_URL, headers=HEADERS, timeout=10)
-        if res.status_code == 200:
-            content = base64.b64decode(res.json()["content"]).decode("utf-8")
-            return json.loads(content)
-    except: pass
-    
     default = {
         "products": [], "orders": [], "chats": [],
         "settings": {"shop_name": "جورواجور", "phone": "09123456789", "address": "آدرس فروشگاه شما", "card": "6037-XXXX-XXXX-XXXX", "owner": "نام صاحب کارت", "post_in": 50000, "post_out": 80000, "ad_text": "", "ad_img": ""}
     }
-    save_db(default)
+    for attempt in range(3):
+        try:
+            res = requests.get(DB_FILE_URL, headers=HEADERS, timeout=15)
+            if res.status_code == 200:
+                content = base64.b64decode(res.json()["content"]).decode("utf-8")
+                return json.loads(content)
+            elif res.status_code == 404:
+                save_db(default)
+                return default
+            else:
+                time.sleep(1)
+        except Exception as e:
+            print("load_db error:", e)
+            time.sleep(1)
     return default
 
 def save_db(data):
-    try:
-        content_str = json.dumps(data, ensure_ascii=False, indent=4)
-        content_b64 = base64.b64encode(content_str.encode('utf-8')).decode('utf-8')
-        
-        res = requests.get(DB_FILE_URL, headers=HEADERS)
-        sha = res.json().get("sha") if res.status_code == 200 else None
-        
-        payload = {"message": "Update DB", "content": content_b64}
-        if sha: payload["sha"] = sha
-        
-        requests.put(DB_FILE_URL, headers=HEADERS, json=payload, timeout=15)
-    except Exception as e:
-        print("Error saving DB:", e)
+    content_str = json.dumps(data, ensure_ascii=False, indent=4)
+    content_b64 = base64.b64encode(content_str.encode('utf-8')).decode('utf-8')
+    for attempt in range(3):
+        try:
+            res = requests.get(DB_FILE_URL, headers=HEADERS, timeout=15)
+            sha = res.json().get("sha") if res.status_code == 200 else None
+            payload = {"message": "Update DB", "content": content_b64}
+            if sha:
+                payload["sha"] = sha
+            put_res = requests.put(DB_FILE_URL, headers=HEADERS, json=payload, timeout=15)
+            if put_res.status_code in [200, 201]:
+                return True
+            print("save_db error:", put_res.status_code, put_res.text)
+            time.sleep(1)
+        except Exception as e:
+            print("save_db exception:", e)
+            time.sleep(1)
+    return False
 
 def calculate_post_price(address, settings):
     khorasan = ["خراسان شمالی", "بجنورد", "شیروان", "اسفراین", "آشخانه", "گرمه", "جاجرم", "فاروج", "راز", "صفی آباد", "مانه", "سنخواست", "شوقان"]
