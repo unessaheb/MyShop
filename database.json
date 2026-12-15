@@ -1,5 +1,15 @@
 {
-    "products": [],
+    "products": [
+        {
+            "id": 1797333192342,
+            "name": "khjnkk",
+            "desc_text": "bhghk",
+            "price": 24446566,
+            "stock": 3,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_ba74d31d11b6.jpg"
+        }
+    ],
     "orders": [],
     "chats": [],
     "settings": {
