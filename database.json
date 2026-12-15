@@ -5,7 +5,7 @@
             "name": "khjnkk",
             "desc_text": "bhghk",
             "price": 24446566,
-            "stock": 2,
+            "stock": 3,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_ba74d31d11b6.jpg"
         }
@@ -19,9 +19,9 @@
             "address": "m,njkguoj",
             "total": 24526566,
             "city": "خارج استان",
-            "status": "در انتظار تایید",
+            "status": "لغو شده",
             "receipt": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_4e0ec726b64b.jpg",
-            "cancel_reason": "",
+            "cancel_reason": "kjhj",
             "product_ids": [
                 "1797333192342"
             ]
