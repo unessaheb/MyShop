@@ -5,12 +5,28 @@
             "name": "khjnkk",
             "desc_text": "bhghk",
             "price": 24446566,
-            "stock": 3,
+            "stock": 2,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_ba74d31d11b6.jpg"
         }
     ],
-    "orders": [],
+    "orders": [
+        {
+            "id": 1797333290547,
+            "token": "75277ca4",
+            "name": "hjbknkj",
+            "phone": "2",
+            "address": "m,njkguoj",
+            "total": 24526566,
+            "city": "خارج استان",
+            "status": "در انتظار تایید",
+            "receipt": "",
+            "cancel_reason": "",
+            "product_ids": [
+                "1797333192342"
+            ]
+        }
+    ],
     "chats": [],
     "settings": {
         "shop_name": "joorvajoor",
