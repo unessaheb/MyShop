@@ -1,5 +1,15 @@
 {
-    "products": [],
+    "products": [
+        {
+            "id": 1797325806098,
+            "name": "khihg",
+            "desc_text": "uyrori",
+            "price": 674636,
+            "stock": 5,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_5b953e21d2d0.jpg"
+        }
+    ],
     "orders": [],
     "chats": [],
     "settings": {
