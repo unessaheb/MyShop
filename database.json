@@ -17,15 +17,6 @@
             "stock": 4,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_197de7141a3d.jpg"
-        },
-        {
-            "id": 1797700981266,
-            "name": "موهر ",
-            "desc_text": "جوراب های وارداتی گرم پتوی پاهات ",
-            "price": 997,
-            "stock": 7,
-            "category": "زنانه",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_8514e8aed699.jpg"
         }
     ],
     "orders": [],
