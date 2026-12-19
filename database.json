@@ -26,6 +26,15 @@
             "stock": 7,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_9ace78cdead2.jpg"
+        },
+        {
+            "id": 1797701093008,
+            "name": "موهر ",
+            "desc_text": "فانتزی و نرم وارداتی ",
+            "price": 385,
+            "stock": 1,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_3b9f275ef324.jpg"
         }
     ],
     "orders": [],
