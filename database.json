@@ -80,6 +80,15 @@
             "stock": 6,
             "category": "بچه گانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_9c950b5accf9.jpg"
+        },
+        {
+            "id": 1797701761535,
+            "name": "حوله ای",
+            "desc_text": "حوله ای و گرم مخصوص روزای سرد",
+            "price": 232,
+            "stock": 6,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d0c0187222f3.jpg"
         }
     ],
     "orders": [],
