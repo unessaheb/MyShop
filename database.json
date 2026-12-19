@@ -17,6 +17,15 @@
             "stock": 4,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_197de7141a3d.jpg"
+        },
+        {
+            "id": 1797701026741,
+            "name": "موهر",
+            "desc_text": "جوراب موهر و گرم پتوی پاهات",
+            "price": 997,
+            "stock": 7,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_9ace78cdead2.jpg"
         }
     ],
     "orders": [],
