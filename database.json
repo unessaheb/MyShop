@@ -35,6 +35,15 @@
             "stock": 1,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_3b9f275ef324.jpg"
+        },
+        {
+            "id": 1797701233010,
+            "name": "هدبند",
+            "desc_text": "هدبند مردانه گرم و عالی برای روز های سرد سال",
+            "price": 250,
+            "stock": 4,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_129d4a8d80d1.jpg"
         }
     ],
     "orders": [],
