@@ -71,6 +71,15 @@
             "stock": 3,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_b52ac92e710b.jpg"
+        },
+        {
+            "id": 1797701647938,
+            "name": "دستکش کلاه دار",
+            "desc_text": "در رنگبندی های جذاب و عروسک برجسته",
+            "price": 720,
+            "stock": 6,
+            "category": "بچه گانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_9c950b5accf9.jpg"
         }
     ],
     "orders": [],
