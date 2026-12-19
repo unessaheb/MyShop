@@ -53,6 +53,15 @@
             "stock": 2,
             "category": "مردانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_76d7423b6460.jpg"
+        },
+        {
+            "id": 1797701394204,
+            "name": "گیره مو انبری",
+            "desc_text": "فانتزی و جذاب",
+            "price": 149,
+            "stock": 8,
+            "category": "اکسسوری",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_74fc10d3d304.jpg"
         }
     ],
     "orders": [],
