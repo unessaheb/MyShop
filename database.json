@@ -91,23 +91,7 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d0c0187222f3.jpg"
         }
     ],
-    "orders": [
-        {
-            "id": 1797882582602,
-            "token": "8ead7675",
-            "name": "خدیجه نعمتی",
-            "phone": "۴۵",
-            "address": "تتت",
-            "total": 80105,
-            "city": "خارج استان",
-            "status": "لغو شده",
-            "receipt": "",
-            "cancel_reason": "klyfujhgjkhj",
-            "product_ids": [
-                "1797700662484"
-            ]
-        }
-    ],
+    "orders": [],
     "chats": [
         {
             "id": 1797345946852,
