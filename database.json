@@ -5,7 +5,7 @@
             "name": "اسپرت",
             "desc_text": "جوراب اسپرت نوجوان در رنگ بندی  جذاب",
             "price": 105,
-            "stock": 9,
+            "stock": 10,
             "category": "بچه گانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_7421130a9970.jpg"
         },
@@ -100,9 +100,9 @@
             "address": "تتت",
             "total": 80105,
             "city": "خارج استان",
-            "status": "در انتظار تایید",
+            "status": "لغو شده",
             "receipt": "",
-            "cancel_reason": "",
+            "cancel_reason": "klyfujhgjkhj",
             "product_ids": [
                 "1797700662484"
             ]
