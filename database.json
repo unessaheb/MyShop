@@ -5,7 +5,7 @@
             "name": "اسپرت",
             "desc_text": "جوراب اسپرت نوجوان در رنگ بندی  جذاب",
             "price": 105,
-            "stock": 10,
+            "stock": 9,
             "category": "بچه گانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_7421130a9970.jpg"
         },
@@ -91,7 +91,23 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d0c0187222f3.jpg"
         }
     ],
-    "orders": [],
+    "orders": [
+        {
+            "id": 1797882582602,
+            "token": "8ead7675",
+            "name": "خدیجه نعمتی",
+            "phone": "۴۵",
+            "address": "تتت",
+            "total": 80105,
+            "city": "خارج استان",
+            "status": "در انتظار تایید",
+            "receipt": "",
+            "cancel_reason": "",
+            "product_ids": [
+                "1797700662484"
+            ]
+        }
+    ],
     "chats": [
         {
             "id": 1797333818985,
