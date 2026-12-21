@@ -18,6 +18,9 @@ GITHUB_REPO = os.environ.get("GH_REPO", "")
 DB_FILE_URL = f"https://api.github.com/repos/{GITHUB_USER}/{GITHUB_REPO}/contents/database.json"
 HEADERS = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
+# ⚙️ تنظیمات پاک‌سازی خودکار چت‌ها
+CHAT_EXPIRE_DAYS = 14  # چت‌های بالای این تعداد روز خودکار پاک می‌شن
+
 def load_db():
     default = {
         "products": [], "orders": [], "chats": [],
@@ -28,12 +31,14 @@ def load_db():
             "ad_text": "", "ad_img": ""
         }
     }
+    data = None
     for attempt in range(3):
         try:
             res = requests.get(DB_FILE_URL, headers=HEADERS, timeout=15)
             if res.status_code == 200:
                 content = base64.b64decode(res.json()["content"]).decode("utf-8")
-                return json.loads(content)
+                data = json.loads(content)
+                break
             elif res.status_code == 404:
                 save_db(default)
                 return default
@@ -42,7 +47,24 @@ def load_db():
         except Exception as e:
             print("load_db error:", e)
             time.sleep(1)
-    return default
+
+    if data is None:
+        return default
+
+    # 🧹 پاک‌سازی خودکار چت‌های قدیمی (بالای CHAT_EXPIRE_DAYS روز)
+    try:
+        now_ms = int(time.time() * 1000)
+        cutoff_ms = now_ms - (CHAT_EXPIRE_DAYS * 24 * 60 * 60 * 1000)
+        original_count = len(data.get("chats", []))
+        data["chats"] = [c for c in data.get("chats", []) if c.get("id", 0) > cutoff_ms]
+        if len(data["chats"]) < original_count:
+            deleted = original_count - len(data["chats"])
+            print(f"🧹 پاک شد: {deleted} چت قدیمی (بالای {CHAT_EXPIRE_DAYS} روز)")
+            save_db(data)
+    except Exception as e:
+        print("auto-cleanup error:", e)
+
+    return data
 
 def save_db(data):
     content_str = json.dumps(data, ensure_ascii=False, indent=4)
@@ -403,6 +425,7 @@ class Handler(BaseHTTPRequestHandler):
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
                     <h2>پشتیبانی اختصاصی</h2>
+                    <p style='font-size:13px; color:var(--muted); margin-bottom:10px;'>پیام‌ها بعد از {CHAT_EXPIRE_DAYS} روز به‌طور خودکار پاک می‌شوند</p>
                     <div class='chat-box' id='chatBox'>{chats_html if chats_html else '<p style="text-align:center;">پیامی نیست.</p>'}</div>
                     <form method='POST' action='/send_chat' style='display:flex;gap:10px;'>
                         <input type='text' name='msg' placeholder='پیام...' required style='flex:1;margin:0;'>
@@ -457,6 +480,7 @@ class Handler(BaseHTTPRequestHandler):
 
                 ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>سفارش #{o['id']}</b> - {html.escape(o['name'])} - {html.escape(o['phone'])}<br>آدرس: {html.escape(o['address'])}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{receipt_html}<br>{btn_approve} {cancel_form} {btn_finish}</div>"
 
+            # ============ بخش چت‌ها با قابلیت حذف ============
             chats_html = ""
             grouped_chats = {}
             for c in db["chats"]:
@@ -465,18 +489,62 @@ class Handler(BaseHTTPRequestHandler):
                     grouped_chats[uid] = []
                 grouped_chats[uid].append(c)
 
-            for uid, msgs in grouped_chats.items():
-                chats_html += f"<div style='border:1px solid var(--border); padding:15px; border-radius:8px; margin-bottom:15px;'><h3 style='color:var(--accent);'>کاربر: {html.escape(uid)}</h3>"
-                for c in db["chats"]:
-                    if c.get("user_id") == uid:
-                        reply = (
-                            f"<div style='color:var(--accent); font-size:14px; margin-top:5px;'>پاسخ: {html.escape(c['reply'])}</div>"
-                            if c.get("reply")
-                            else f"<form method='POST' action='/admin/reply' style='display:flex; gap:10px; margin-top:10px;'><input type='hidden' name='idx' value='{c['id']}'><input type='text' name='reply' placeholder='پاسخ...' required style='margin:0;'><button type='submit' class='btn' style='width:auto;'>ارسال</button></form>"
-                        )
-                        chats_html += f"<div style='margin-bottom:10px;'><b>پیام:</b> {html.escape(c['msg'])} {reply}</div>"
-                chats_html += "</div>"
+            if not grouped_chats:
+                chats_html = "<p style='text-align:center; color:var(--muted);'>پیامی وجود ندارد.</p>"
+            else:
+                # شمارش کل چت‌ها
+                total_chats = len(db["chats"])
+                
+                # دکمه حذف همه
+                chats_html += f"""
+                <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; padding:15px; background:var(--bg); border-radius:10px; border:1px solid var(--border);'>
+                    <span style='font-size:14px; color:var(--muted);'>📊 مجموع: {total_chats} پیام از {len(grouped_chats)} کاربر</span>
+                    <a href='/admin/delete_all_chats' class='btn btn-danger' style='width:auto; padding:8px 15px; font-size:14px;' onclick="return confirm('همه چت‌ها پاک بشن؟ این عمل قابل بازگشت نیست!')">🗑 حذف همه</a>
+                </div>
+                """
 
+                now_ms = int(time.time() * 1000)
+                expire_ms = CHAT_EXPIRE_DAYS * 24 * 60 * 60 * 1000
+
+                for uid, msgs in grouped_chats.items():
+                    chats_html += f"<div style='border:1px solid var(--border); padding:15px; border-radius:8px; margin-bottom:15px;'>"
+                    chats_html += f"<h3 style='color:var(--accent); margin-bottom:10px;'>کاربر: {html.escape(uid)} <span style='font-size:13px; color:var(--muted); font-weight:normal;'>({len(msgs)} پیام)</span></h3>"
+                    
+                    for c in db["chats"]:
+                        if c.get("user_id") == uid:
+                            # تاریخ و روز باقی‌مانده
+                            try:
+                                chat_ts = int(c["id"])
+                                chat_dt = time.localtime(chat_ts / 1000)
+                                chat_date = time.strftime("%Y-%m-%d %H:%M", chat_dt)
+                                age_ms = now_ms - chat_ts
+                                remaining_ms = expire_ms - age_ms
+                                remaining_days = max(0, remaining_ms // (24 * 60 * 60 * 1000))
+                                days_text = f"{remaining_days} روز" if remaining_days > 0 else "امروز"
+                            except:
+                                chat_date = ""
+                                days_text = "?"
+
+                            reply = (
+                                f"<div style='color:var(--accent); font-size:14px; margin-top:5px; padding:8px; background:var(--surface); border-radius:6px;'><b>پاسخ شما:</b> {html.escape(c['reply'])}</div>"
+                                if c.get("reply")
+                                else f"<form method='POST' action='/admin/reply' style='display:flex; gap:10px; margin-top:10px;'><input type='hidden' name='idx' value='{c['id']}'><input type='text' name='reply' placeholder='پاسخ...' required style='margin:0;'><button type='submit' class='btn' style='width:auto; padding:8px 15px;'>ارسال</button></form>"
+                            )
+
+                            chats_html += f"""
+                            <div style='margin-bottom:15px; border-bottom:1px solid var(--border); padding-bottom:15px;'>
+                                <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>
+                                    <span style='font-size:12px; color:var(--muted);'>📅 {chat_date} — ⏳ {days_text} تا حذف خودکار</span>
+                                    <a href='/admin/delete_chat/{c['id']}' style='color:var(--danger); font-size:13px; text-decoration:none; padding:4px 10px; border:1px solid var(--danger); border-radius:5px;' onclick="return confirm('این پیام پاک بشه؟')">🗑 حذف</a>
+                                </div>
+                                <div style='background:var(--surface); padding:10px; border-radius:6px;'><b>پیام:</b> {html.escape(c['msg'])}</div>
+                                {reply}
+                            </div>
+                            """
+                    chats_html += "</div>"
+            # ===============================================
+
+            # هشدار پر شدن دیتابیس
             db_size_bytes = len(json.dumps(db, ensure_ascii=False).encode('utf-8'))
             db_size_kb = db_size_bytes / 1024
             db_percent = min(100, int(db_size_bytes / (1024 * 1024) * 100))
@@ -527,7 +595,7 @@ class Handler(BaseHTTPRequestHandler):
                         </form><div style='margin-top:20px;'>{prods}</div>
                     </div>
                     <div class='box'><h2>سفارش‌ها</h2>{ords}</div>
-                    <div class='box'><h2>چت‌ها</h2>{chats_html}</div>
+                    <div class='box'><h2>💬 چت‌ها</h2>{chats_html}</div>
                     <div class='box'><h2>تنظیمات و تبلیغات</h2>
                         <form method='POST' action='/admin/settings' enctype='multipart/form-data'>
                             <input type='text' name='name' value='{html.escape(st['shop_name'])}' placeholder='نام فروشگاه'>
@@ -591,6 +659,22 @@ class Handler(BaseHTTPRequestHandler):
             for o in db["orders"]:
                 if o["id"] == oid:
                     o["status"] = new_status
+            save_db(db)
+            self.redirect("/admin")
+
+        # ============ حذف چت (تکی) ============
+        elif path.startswith("/admin/delete_chat/"):
+            try:
+                cid = int(path.split("/")[-1])
+                db["chats"] = [c for c in db["chats"] if c.get("id") != cid]
+                save_db(db)
+            except Exception as e:
+                print("delete_chat error:", e)
+            self.redirect("/admin")
+
+        # ============ حذف همه چت‌ها ============
+        elif path == "/admin/delete_all_chats":
+            db["chats"] = []
             save_db(db)
             self.redirect("/admin")
 
