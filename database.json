@@ -62,6 +62,15 @@
             "stock": 10,
             "category": "بچه گانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_4fc26446c2bc.jpg"
+        },
+        {
+            "id": 1798019119423,
+            "name": "سنتی",
+            "desc_text": "جوراب سنتی مردانه در سه رنگ مشکی قهوه ای و ابی ",
+            "price": 157000,
+            "stock": 3,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_46ba51b8f39d.jpg"
         }
     ],
     "orders": [],
