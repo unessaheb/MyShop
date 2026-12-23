@@ -62,15 +62,6 @@
             "stock": 8,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_74fc10d3d304.jpg"
-        },
-        {
-            "id": 1797701469087,
-            "name": "کلاه مینیمال",
-            "desc_text": "گیره فانتزی و جذاب در دو رنگ کرم و یک رنگ صورتی",
-            "price": 137,
-            "stock": 3,
-            "category": "اکسسوری",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_b52ac92e710b.jpg"
         }
     ],
     "orders": [],
