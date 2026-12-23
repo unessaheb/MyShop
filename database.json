@@ -80,6 +80,15 @@
             "stock": 6,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_db1b6d817dee.jpg"
+        },
+        {
+            "id": 1798019353455,
+            "name": "کلاه مردانه",
+            "desc_text": "گرم و بادگیر در دو رنگ مشکی و طوسی",
+            "price": 235000,
+            "stock": 3,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_39e2121dc561.jpg"
         }
     ],
     "orders": [],
