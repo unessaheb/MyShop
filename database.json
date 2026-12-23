@@ -89,6 +89,15 @@
             "stock": 12,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_979a34018b56.jpg"
+        },
+        {
+            "id": 1798019755183,
+            "name": "چهارخونه",
+            "desc_text": "جوراب چهارخونه مردانه کیفیت عالی",
+            "price": 288000,
+            "stock": 4,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_462dc9a29e11.jpg"
         }
     ],
     "orders": [],
