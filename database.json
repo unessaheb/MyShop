@@ -1,15 +1,6 @@
 {
     "products": [
         {
-            "id": 1797700662484,
-            "name": "اسپرت",
-            "desc_text": "جوراب اسپرت نوجوان در رنگ بندی  جذاب",
-            "price": 105,
-            "stock": 10,
-            "category": "بچه گانه",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_7421130a9970.jpg"
-        },
-        {
             "id": 1797700796371,
             "name": "کانزاشی",
             "desc_text": "کانزاشی های شیک وکاربردی در چند طرح زیبا",
