@@ -17,15 +17,6 @@
             "stock": 20,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d6f83edcffdc.jpg"
-        },
-        {
-            "id": 1798018732515,
-            "name": "نیم ساق",
-            "desc_text": "جوراب های آیسل در رنگ بندی های زیبا",
-            "price": 187000,
-            "stock": 20,
-            "category": "زنانه",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_a1d9f6496598.jpg"
         }
     ],
     "orders": [],
