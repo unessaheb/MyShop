@@ -53,6 +53,15 @@
             "stock": 6,
             "category": "بچه گانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1a1a0c4ccc97.jpg"
+        },
+        {
+            "id": 1798019065049,
+            "name": "اسپرت",
+            "desc_text": "جوراب اسپرت نوجوان در رنگ بندی",
+            "price": 105000,
+            "stock": 10,
+            "category": "بچه گانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_4fc26446c2bc.jpg"
         }
     ],
     "orders": [],
