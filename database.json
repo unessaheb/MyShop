@@ -44,6 +44,15 @@
             "stock": 7,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1f4097a5de14.jpg"
+        },
+        {
+            "id": 1798019002185,
+            "name": "دستکش کلاه دار",
+            "desc_text": "دستکش کلاه دار بچگانه مناسب تا ۷سال کوچیک دست با عروسک برجسته",
+            "price": 720000,
+            "stock": 6,
+            "category": "بچه گانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1a1a0c4ccc97.jpg"
         }
     ],
     "orders": [],
