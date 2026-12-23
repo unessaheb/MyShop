@@ -80,6 +80,15 @@
             "stock": 3,
             "category": "مردانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_87460bc98a0c.jpg"
+        },
+        {
+            "id": 1798019308265,
+            "name": "کانزاشی",
+            "desc_text": "وارداتی فلزی در طرح های متفاوت",
+            "price": 420000,
+            "stock": 6,
+            "category": "اکسسوری",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_db1b6d817dee.jpg"
         }
     ],
     "orders": [],
