@@ -19,15 +19,6 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d6f83edcffdc.jpg"
         },
         {
-            "id": 1798018782913,
-            "name": "مچی",
-            "desc_text": "مچی آیسل در رنگ بندی ",
-            "price": 157000,
-            "stock": 13,
-            "category": "زنانه",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_2c5d59180edd.jpg"
-        },
-        {
             "id": 1798018844754,
             "name": "مچی گلدار",
             "desc_text": "مچی گلدار ساقش کمی تور داره",
