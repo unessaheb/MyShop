@@ -26,6 +26,15 @@
             "stock": 14,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_2c5d59180edd.jpg"
+        },
+        {
+            "id": 1798018844754,
+            "name": "مچی گلدار",
+            "desc_text": "مچی گلدار ساقش کمی تور داره",
+            "price": 150000,
+            "stock": 3,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_7cb1cf18cfa7.jpg"
         }
     ],
     "orders": [],
