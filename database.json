@@ -68,7 +68,7 @@
             "name": "کانزاشی",
             "desc_text": "وارداتی فلزی در طرح های متفاوت",
             "price": 420000,
-            "stock": 5,
+            "stock": 6,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_db1b6d817dee.jpg"
         },
@@ -100,9 +100,9 @@
             "address": "خراسان شمالی ،شهرستان فاروج ،خیابان عدالت،عدالت 9",
             "total": 627000,
             "city": "داخل استان",
-            "status": "تحویل به پست داده شد",
+            "status": "لغو شده",
             "receipt": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_b311889e8dd1.jpg",
-            "cancel_reason": "",
+            "cancel_reason": "عدم موجودی مچی",
             "product_ids": [
                 "1798018782913",
                 "1798019308265"
