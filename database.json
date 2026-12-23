@@ -44,15 +44,6 @@
             "stock": 4,
             "category": "مردانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_129d4a8d80d1.jpg"
-        },
-        {
-            "id": 1797701297117,
-            "name": "نیم ساق",
-            "desc_text": "جوراب نیم ساق گلدوزی بالا ساق رنگ ترند سال کیفیت عالی",
-            "price": 275,
-            "stock": 2,
-            "category": "مردانه",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_76d7423b6460.jpg"
         }
     ],
     "orders": [],
