@@ -35,6 +35,15 @@
             "stock": 3,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_7cb1cf18cfa7.jpg"
+        },
+        {
+            "id": 1798018897150,
+            "name": "موهر",
+            "desc_text": "موهر وارداتی منگوله دار پتوی پاهات",
+            "price": 997000,
+            "stock": 7,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1f4097a5de14.jpg"
         }
     ],
     "orders": [],
