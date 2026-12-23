@@ -23,7 +23,7 @@
             "name": "مچی",
             "desc_text": "مچی آیسل در رنگ بندی ",
             "price": 157000,
-            "stock": 14,
+            "stock": 13,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_2c5d59180edd.jpg"
         },
@@ -77,7 +77,7 @@
             "name": "کانزاشی",
             "desc_text": "وارداتی فلزی در طرح های متفاوت",
             "price": 420000,
-            "stock": 6,
+            "stock": 5,
             "category": "اکسسوری",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_db1b6d817dee.jpg"
         },
@@ -91,7 +91,24 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_39e2121dc561.jpg"
         }
     ],
-    "orders": [],
+    "orders": [
+        {
+            "id": 1798019372330,
+            "token": "609f2110",
+            "name": "یونس صاحب نسق",
+            "phone": "09301027709",
+            "address": "خراسان شمالی ،شهرستان فاروج ،خیابان عدالت،عدالت 9",
+            "total": 627000,
+            "city": "داخل استان",
+            "status": "در انتظار تایید",
+            "receipt": "",
+            "cancel_reason": "",
+            "product_ids": [
+                "1798018782913",
+                "1798019308265"
+            ]
+        }
+    ],
     "chats": [],
     "settings": {
         "shop_name": "joorvajoor",
