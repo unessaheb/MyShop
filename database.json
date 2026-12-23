@@ -17,6 +17,15 @@
             "stock": 20,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d6f83edcffdc.jpg"
+        },
+        {
+            "id": 1798018782913,
+            "name": "مچی",
+            "desc_text": "مچی آیسل در رنگ بندی ",
+            "price": 157000,
+            "stock": 14,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_2c5d59180edd.jpg"
         }
     ],
     "orders": [],
