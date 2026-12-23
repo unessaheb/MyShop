@@ -1,15 +1,6 @@
 {
     "products": [
         {
-            "id": 1797700796371,
-            "name": "کانزاشی",
-            "desc_text": "کانزاشی های شیک وکاربردی در چند طرح زیبا",
-            "price": 143,
-            "stock": 4,
-            "category": "اکسسوری",
-            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_197de7141a3d.jpg"
-        },
-        {
             "id": 1797701026741,
             "name": "موهر",
             "desc_text": "جوراب موهر و گرم پتوی پاهات",
