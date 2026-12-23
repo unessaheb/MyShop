@@ -71,6 +71,15 @@
             "stock": 3,
             "category": "مردانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_46ba51b8f39d.jpg"
+        },
+        {
+            "id": 1798019197742,
+            "name": "کلاه",
+            "desc_text": "کلاه مردانه بادگیر در دو رنگ مشکی و طوسی",
+            "price": 235,
+            "stock": 3,
+            "category": "مردانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_87460bc98a0c.jpg"
         }
     ],
     "orders": [],
