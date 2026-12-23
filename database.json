@@ -1,5 +1,15 @@
 {
-    "products": [],
+    "products": [
+        {
+            "id": 1798018665117,
+            "name": "دستکش انگشتی",
+            "desc_text": "دستکش انگشتی بافت زیبا و کاربردی",
+            "price": 140000,
+            "stock": 4,
+            "category": "زنانه",
+            "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_17f00d386215.jpg"
+        }
+    ],
     "orders": [],
     "chats": [],
     "settings": {
