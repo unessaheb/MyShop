@@ -18,8 +18,7 @@ GITHUB_REPO = os.environ.get("GH_REPO", "")
 DB_FILE_URL = f"https://api.github.com/repos/{GITHUB_USER}/{GITHUB_REPO}/contents/database.json"
 HEADERS = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.github.v3+json"}
 
-# ⚙️ تنظیمات پاک‌سازی خودکار چت‌ها
-CHAT_EXPIRE_DAYS = 14  # چت‌های بالای این تعداد روز خودکار پاک می‌شن
+CHAT_EXPIRE_DAYS = 14
 
 def load_db():
     default = {
@@ -51,7 +50,6 @@ def load_db():
     if data is None:
         return default
 
-    # 🧹 پاک‌سازی خودکار چت‌های قدیمی (بالای CHAT_EXPIRE_DAYS روز)
     try:
         now_ms = int(time.time() * 1000)
         cutoff_ms = now_ms - (CHAT_EXPIRE_DAYS * 24 * 60 * 60 * 1000)
@@ -478,9 +476,57 @@ class Handler(BaseHTTPRequestHandler):
 
                 receipt_html = f"<div style='margin-top:10px;'><b>رسید پرداخت:</b><br><img src='{o['receipt']}' style='max-width:200px; border-radius:8px; border:1px solid #ccc; margin-top:5px;'></div>" if o.get("receipt") else "<p style='color:#888; margin-top:10px;'>رسیدی آپلود نشده است.</p>"
 
-                ords += f"<div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'><b>سفارش #{o['id']}</b> - {html.escape(o['name'])} - {html.escape(o['phone'])}<br>آدرس: {html.escape(o['address'])}<br>مبلغ: {o['total']:,}<br><form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'><select name='status' onchange='this.form.submit()' style='padding:8px;'>{opts}</select></form><br>{receipt_html}<br>{btn_approve} {cancel_form} {btn_finish}</div>"
+                # لیست محصولات سفارش
+                items_html = ""
+                items = o.get("items", [])
+                total_qty = 0
+                if items:
+                    items_html = "<div style='background:white; padding:12px; border-radius:8px; margin:10px 0; border:1px solid var(--border);'>"
+                    items_html += "<div style='font-weight:bold; margin-bottom:10px; color:var(--accent);'>📦 محصولات سفارش:</div>"
+                    for item in items:
+                        qty = item.get("qty", 1)
+                        total_qty += qty
+                        subtotal = item.get("subtotal", item.get("price", 0) * qty)
+                        img_tag = f"<img src='{item.get('img','')}' style='width:40px; height:40px; object-fit:cover; border-radius:5px; margin-left:10px; vertical-align:middle;'>" if item.get("img") else ""
+                        items_html += f"""
+                        <div style='display:flex; align-items:center; padding:8px; border-bottom:1px solid var(--border);'>
+                            {img_tag}
+                            <div style='flex:1;'>
+                                <b>{html.escape(item.get('name',''))}</b>
+                                <span style='color:var(--accent); font-weight:bold; font-size:18px; margin-right:8px;'>× {qty}</span><br>
+                                <span style='font-size:13px; color:var(--muted);'>{item.get('price',0):,} × {qty} = {subtotal:,} تومان</span>
+                            </div>
+                        </div>
+                        """
+                    items_html += f"<div style='text-align:left; margin-top:8px; font-weight:bold;'>تعداد کل اقلام: <span style='color:var(--accent);'>{total_qty} عدد</span></div>"
+                    items_html += "</div>"
+                else:
+                    if o.get("product_ids"):
+                        items_html = f"<div style='background:#fef3c7; padding:10px; border-radius:8px; margin:10px 0; font-size:13px;'>⚠️ سفارش قدیمی — {len(o['product_ids'])} عدد محصول</div>"
 
-            # ============ بخش چت‌ها با قابلیت حذف ============
+                ords += f"""
+                <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:15px; border:1px solid var(--border);'>
+                    <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;'>
+                        <b>سفارش #{o['id']}</b>
+                        <span style='color:var(--accent); font-weight:bold;'>{o['total']:,} تومان</span>
+                    </div>
+                    <div><b>👤 مشتری:</b> {html.escape(o['name'])} - {html.escape(o['phone'])}</div>
+                    <div><b>📍 آدرس:</b> {html.escape(o['address'])}</div>
+                    <div><b>🚚 محل:</b> {o.get('city','')}</div>
+                    {items_html}
+                    <details style='margin-top:10px;'>
+                        <summary style='cursor:pointer; color:var(--accent);'>تغییر وضعیت</summary>
+                        <form method='GET' action='/admin/update_status/{o['id']}' style='margin-top:10px;'>
+                            <select name='status' onchange='this.form.submit()' style='padding:8px; width:100%;'>{opts}</select>
+                        </form>
+                    </details>
+                    {receipt_html}
+                    <br>
+                    {btn_approve} {cancel_form} {btn_finish}
+                </div>
+                """
+
+            # بخش چت‌ها
             chats_html = ""
             grouped_chats = {}
             for c in db["chats"]:
@@ -492,10 +538,7 @@ class Handler(BaseHTTPRequestHandler):
             if not grouped_chats:
                 chats_html = "<p style='text-align:center; color:var(--muted);'>پیامی وجود ندارد.</p>"
             else:
-                # شمارش کل چت‌ها
                 total_chats = len(db["chats"])
-                
-                # دکمه حذف همه
                 chats_html += f"""
                 <div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; padding:15px; background:var(--bg); border-radius:10px; border:1px solid var(--border);'>
                     <span style='font-size:14px; color:var(--muted);'>📊 مجموع: {total_chats} پیام از {len(grouped_chats)} کاربر</span>
@@ -509,10 +552,9 @@ class Handler(BaseHTTPRequestHandler):
                 for uid, msgs in grouped_chats.items():
                     chats_html += f"<div style='border:1px solid var(--border); padding:15px; border-radius:8px; margin-bottom:15px;'>"
                     chats_html += f"<h3 style='color:var(--accent); margin-bottom:10px;'>کاربر: {html.escape(uid)} <span style='font-size:13px; color:var(--muted); font-weight:normal;'>({len(msgs)} پیام)</span></h3>"
-                    
+
                     for c in db["chats"]:
                         if c.get("user_id") == uid:
-                            # تاریخ و روز باقی‌مانده
                             try:
                                 chat_ts = int(c["id"])
                                 chat_dt = time.localtime(chat_ts / 1000)
@@ -542,7 +584,6 @@ class Handler(BaseHTTPRequestHandler):
                             </div>
                             """
                     chats_html += "</div>"
-            # ===============================================
 
             # هشدار پر شدن دیتابیس
             db_size_bytes = len(json.dumps(db, ensure_ascii=False).encode('utf-8'))
@@ -662,7 +703,6 @@ class Handler(BaseHTTPRequestHandler):
             save_db(db)
             self.redirect("/admin")
 
-        # ============ حذف چت (تکی) ============
         elif path.startswith("/admin/delete_chat/"):
             try:
                 cid = int(path.split("/")[-1])
@@ -672,7 +712,6 @@ class Handler(BaseHTTPRequestHandler):
                 print("delete_chat error:", e)
             self.redirect("/admin")
 
-        # ============ حذف همه چت‌ها ============
         elif path == "/admin/delete_all_chats":
             db["chats"] = []
             save_db(db)
@@ -719,6 +758,24 @@ class Handler(BaseHTTPRequestHandler):
             post = calculate_post_price(address, db["settings"])
 
             token = uuid.uuid4().hex[:8]
+
+            ordered_items = []
+            product_count = {}
+            for pid in valid_cart:
+                product_count[pid] = product_count.get(pid, 0) + 1
+
+            for pid, qty in product_count.items():
+                p = next((x for x in db["products"] if str(x["id"]) == pid), None)
+                if p:
+                    ordered_items.append({
+                        "id": p["id"],
+                        "name": p["name"],
+                        "price": p["price"],
+                        "qty": qty,
+                        "subtotal": p["price"] * qty,
+                        "img": p.get("img", "")
+                    })
+
             db["orders"].append({
                 "id": int(time.time() * 1000),
                 "token": token,
@@ -726,11 +783,13 @@ class Handler(BaseHTTPRequestHandler):
                 "phone": phone,
                 "address": address,
                 "total": total + post,
+                "items_total": total,
+                "items": ordered_items,
+                "product_ids": valid_cart,
                 "city": "داخل استان" if post == db["settings"]["post_in"] else "خارج استان",
                 "status": "در انتظار تایید",
                 "receipt": "",
-                "cancel_reason": "",
-                "product_ids": valid_cart
+                "cancel_reason": ""
             })
             save_db(db)
             self.redirect(f"/pay_info?token={token}")
