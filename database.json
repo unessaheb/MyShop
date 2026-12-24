@@ -32,7 +32,7 @@
             "name": "موهر",
             "desc_text": "موهر وارداتی منگوله دار پتوی پاهات",
             "price": 997000,
-            "stock": 7,
+            "stock": 6,
             "category": "زنانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1f4097a5de14.jpg"
         },
@@ -100,7 +100,34 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_462dc9a29e11.jpg"
         }
     ],
-    "orders": [],
+    "orders": [
+        {
+            "id": 1798136796443,
+            "token": "a3651683",
+            "name": "یونس",
+            "phone": "111",
+            "address": "دتبنغب75ث4قصفقتنلاللبفبللا خراسان شمالی",
+            "total": 1047000,
+            "items_total": 997000,
+            "items": [
+                {
+                    "id": 1798018897150,
+                    "name": "موهر",
+                    "price": 997000,
+                    "qty": 1,
+                    "subtotal": 997000,
+                    "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_1f4097a5de14.jpg"
+                }
+            ],
+            "product_ids": [
+                "1798018897150"
+            ],
+            "city": "داخل استان",
+            "status": "در انتظار تایید",
+            "receipt": "",
+            "cancel_reason": ""
+        }
+    ],
     "chats": [
         {
             "id": 1798020038090,
