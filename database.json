@@ -101,14 +101,7 @@
         }
     ],
     "orders": [],
-    "chats": [
-        {
-            "id": 1798020038090,
-            "user_id": "09301027709",
-            "msg": "خدافس",
-            "reply": ""
-        }
-    ],
+    "chats": [],
     "settings": {
         "shop_name": "joorvajoor",
         "phone": "09215157616",
