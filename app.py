@@ -8,6 +8,9 @@ import requests
 import time
 import html
 import io
+import re
+import hashlib
+import secrets
 from PIL import Image
 
 ADMIN_PASSWORD = "unes123unes123##"
@@ -20,9 +23,70 @@ HEADERS = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.
 
 CHAT_EXPIRE_DAYS = 14
 
+# ═══════════════ امنیت: Rate Limiting ═══════════════
+login_attempts = {}  # {ip: [(timestamp, ...)]}
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_WINDOW_SECONDS = 300  # 5 دقیقه
+
+def check_rate_limit(ip):
+    """بررسی محدودیت تلاش ورود"""
+    now = time.time()
+    if ip not in login_attempts:
+        login_attempts[ip] = []
+    # پاک کردن تلاش‌های قدیمی
+    login_attempts[ip] = [t for t in login_attempts[ip] if now - t < LOGIN_WINDOW_SECONDS]
+    if len(login_attempts[ip]) >= MAX_LOGIN_ATTEMPTS:
+        return False
+    return True
+
+def record_login_attempt(ip):
+    if ip not in login_attempts:
+        login_attempts[ip] = []
+    login_attempts[ip].append(time.time())
+
+def clear_login_attempts(ip):
+    if ip in login_attempts:
+        del login_attempts[ip]
+
+def get_client_ip(handler):
+    """گرفتن IP کاربر (با پشتیبانی از proxy)"""
+    forwarded = handler.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return handler.client_address[0]
+
+# ═══════════════ اعتبارسنجی ورودی ═══════════════
+def is_valid_phone(phone):
+    """شماره تلفن ایرانی: ۱۱ رقم، با ۰۹ شروع بشه"""
+    phone = phone.strip().replace(" ", "").replace("-", "")
+    return bool(re.match(r"^09\d{9}$", phone))
+
+def is_valid_email(email):
+    return bool(re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email))
+
+def is_valid_image(file_bytes):
+    """بررسی اینکه فایل واقعاً عکسه (بررسی magic bytes)"""
+    if len(file_bytes) < 100:
+        return False, "فایل خیلی کوچکه"
+    if len(file_bytes) > 5 * 1024 * 1024:  # 5 مگابایت
+        return False, "حجم فایل بیشتر از 5 مگابایت است"
+    
+    # بررسی magic bytes
+    try:
+        img = Image.open(io.BytesIO(file_bytes))
+        img.verify()  # بررسی صحت
+        # برگردوندن به حالت اول
+        img = Image.open(io.BytesIO(file_bytes))
+        if img.format not in ("JPEG", "PNG", "WEBP", "GIF"):
+            return False, "فرمت فایل پشتیبانی نمی‌شه (فقط JPG/PNG/WEBP)"
+        return True, img.format
+    except Exception:
+        return False, "فایل معتبر نیست یا عکس نیست"
+
+# ═══════════════ دیتابیس ═══════════════
 def load_db():
     default = {
-        "products": [], "orders": [], "chats": [],
+        "products": [], "orders": [], "chats": [], "carts": {},
         "settings": {
             "shop_name": "جورواجور", "phone": "09123456789",
             "address": "آدرس فروشگاه شما", "card": "6037-XXXX-XXXX-XXXX",
@@ -127,6 +191,29 @@ def calculate_post_price(address, settings):
             return settings["post_in"]
     return settings["post_out"]
 
+def get_cart_items(db, cart_id):
+    if not cart_id or "carts" not in db or cart_id not in db["carts"]:
+        return [], 0
+    product_ids = db["carts"][cart_id]
+    items = []
+    total = 0
+    count = {}
+    for pid in product_ids:
+        count[pid] = count.get(pid, 0) + 1
+    for pid, qty in count.items():
+        p = next((x for x in db["products"] if str(x["id"]) == str(pid)), None)
+        if p:
+            items.append({
+                "id": p["id"],
+                "name": p["name"],
+                "price": p["price"],
+                "qty": qty,
+                "subtotal": p["price"] * qty,
+                "img": p.get("img", "")
+            })
+            total += p["price"] * qty
+    return items, total
+
 CSS = """
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700&display=swap');
@@ -189,7 +276,72 @@ CSS = """
         .btn { padding: 12px; font-size: 14px; border-radius: 8px; }
     }
 </style>
-<script>function toggleMenu() { document.getElementById('navMenu').classList.toggle('active'); }</script>
+<script>
+function toggleMenu() { document.getElementById('navMenu').classList.toggle('active'); }
+
+window.addEventListener('DOMContentLoaded', () => {
+    if (document.cookie.includes('cart_popup=1')) {
+        document.cookie = 'cart_popup=; Max-Age=0; Path=/';
+        showCartPopup();
+    }
+    updateCartCount();
+});
+
+function showCartPopup() {
+    const popup = document.getElementById('cartPopup');
+    if (!popup) return;
+    popup.style.display = 'flex';
+    fetch('/api/cart_summary')
+        .then(r => r.json())
+        .then(data => {
+            const content = document.getElementById('cartPopupContent');
+            if (data.items.length === 0) {
+                content.innerHTML = '<p style="text-align:center; color:var(--muted);">سبد خرید خالی است.</p>';
+                document.getElementById('cartPopupTotal').textContent = '';
+            } else {
+                let h = '';
+                data.items.forEach(item => {
+                    const img = item.img ? `<img src="${item.img}" style="width:50px; height:50px; object-fit:cover; border-radius:6px; margin-left:10px;">` : '';
+                    h += `<div style="display:flex; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);">
+                        ${img}
+                        <div style="flex:1;">
+                            <b>${item.name}</b> <span style="color:var(--accent); font-weight:bold;">× ${item.qty}</span><br>
+                            <small style="color:var(--muted);">${item.price.toLocaleString()} × ${item.qty} = ${item.subtotal.toLocaleString()} تومان</small>
+                        </div>
+                        <a href="/remove_from_cart?id=${item.id}" style="color:var(--danger); text-decoration:none; padding:5px 10px;">❌</a>
+                    </div>`;
+                });
+                content.innerHTML = h;
+                document.getElementById('cartPopupTotal').textContent = 'جمع کل: ' + data.total.toLocaleString() + ' تومان';
+            }
+        })
+        .catch(() => {
+            document.getElementById('cartPopupContent').innerHTML = '<p style="text-align:center; color:var(--danger);">خطا در بارگذاری سبد</p>';
+        });
+}
+
+function closeCartPopup() {
+    const popup = document.getElementById('cartPopup');
+    if (popup) popup.style.display = 'none';
+}
+
+function updateCartCount() {
+    fetch('/api/cart_summary')
+        .then(r => r.json())
+        .then(data => {
+            const badge = document.getElementById('cart-count');
+            if (badge) {
+                if (data.count > 0) {
+                    badge.textContent = data.count;
+                    badge.style.display = 'inline';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        })
+        .catch(() => {});
+}
+</script>
 """
 
 def get_header(shop_name):
@@ -199,11 +351,22 @@ def get_header(shop_name):
         <button class="mobile-menu-btn" onclick="toggleMenu()">☰</button>
         <div class="nav" id="navMenu">
             <a href="/">خانه</a>
-            <a href="/cart">سبد خرید</a>
+            <a href="/cart" id="cart-link">سبد خرید <span id="cart-count" style="background:var(--accent); color:white; padding:2px 8px; border-radius:10px; font-size:12px; display:none;">0</span></a>
             <a href="/status">وضعیت سفارش</a>
             <a href="/contact">ارتباط با ما</a>
             <a href="/chat">پشتیبانی</a>
             <a href="/admin" style="color:var(--accent);">مدیر</a>
+        </div>
+    </div>
+    
+    <div id="cartPopup" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6); z-index:1000; justify-content:center; align-items:center;" onclick="if(event.target===this) closeCartPopup()">
+        <div style="background:white; border-radius:16px; padding:25px; max-width:500px; width:90%; max-height:80vh; overflow-y:auto; position:relative; box-shadow:0 20px 60px rgba(0,0,0,0.3);">
+            <button onclick="closeCartPopup()" style="position:absolute; top:10px; left:15px; background:none; border:none; font-size:28px; cursor:pointer; color:var(--muted);">&times;</button>
+            <h2 style="color:var(--accent); margin-bottom:15px;">🛒 سبد خرید</h2>
+            <div id="cartPopupContent" style="margin-bottom:15px;">در حال بارگذاری...</div>
+            <div id="cartPopupTotal" style="font-size:18px; font-weight:bold; color:var(--accent); margin-bottom:15px; text-align:center;"></div>
+            <a href="/checkout" class="btn btn-success" style="margin-bottom:8px;">ادامه و پرداخت</a>
+            <a href="/cart" class="btn" style="background:transparent; border:1px solid var(--text); color:var(--text);">مشاهده‌ی کامل سبد</a>
         </div>
     </div>
     """
@@ -211,7 +374,12 @@ def get_header(shop_name):
 class Handler(BaseHTTPRequestHandler):
     def send_html(self, html_code, status=200):
         self.send_response(status)
+        # امنیت: هدرهای CSP
         self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://raw.githubusercontent.com https://via.placeholder.com; script-src 'self' 'unsafe-inline'")
         self.end_headers()
         self.wfile.write(html_code.encode('utf-8'))
 
@@ -240,7 +408,7 @@ class Handler(BaseHTTPRequestHandler):
 
             cards = "".join([f'''
                 <div class="card">
-                    <img src="{p.get("img","")}">
+                    <img src="{p.get("img","")}" loading="lazy">
                     <div class="card-body">
                         <h3>{html.escape(p["name"])}</h3>
                         <p class="desc">{html.escape(p.get("desc_text",""))}</p>
@@ -254,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
             if st.get("ad_img") or st.get("ad_text"):
                 ad_html = "<div class='ad-banner'>"
                 if st.get("ad_img"):
-                    ad_html += f"<img src='{st['ad_img']}'>"
+                    ad_html += f"<img src='{st['ad_img']}' loading='lazy'>"
                 if st.get("ad_text"):
                     ad_html += f"<p>{html.escape(st['ad_text'])}</p>"
                 ad_html += "</div>"
@@ -287,38 +455,70 @@ class Handler(BaseHTTPRequestHandler):
             self.send_html(html_code)
 
         elif path == "/add_to_cart":
-            cart = json.loads(self.get_cookie("cart") or "[]")
-            cart.append(query.get("id", [""])[0])
+            pid = query.get("id", [""])[0]
+            cart_id = self.get_cookie("cart_id")
+            if not cart_id:
+                cart_id = uuid.uuid4().hex[:12]
+
+            if "carts" not in db:
+                db["carts"] = {}
+            if cart_id not in db["carts"]:
+                db["carts"][cart_id] = []
+
+            p = next((x for x in db["products"] if str(x["id"]) == str(pid)), None)
+            if not p or p.get("stock", 0) <= 0:
+                return self.redirect("/?error=out_of_stock")
+
+            db["carts"][cart_id].append(pid)
+            save_db(db)
+
+            referer = self.headers.get("Referer", "/")
             self.send_response(302)
-            self.send_header("Location", "/cart")
-            self.send_header("Set-Cookie", f"cart={json.dumps(cart)}; Path=/")
+            self.send_header("Location", referer)
+            self.send_header("Set-Cookie", f"cart_id={cart_id}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax")
+            self.send_header("Set-Cookie", f"cart_popup=1; Path=/; Max-Age=5")
             self.end_headers()
 
         elif path == "/remove_from_cart":
-            cart = json.loads(self.get_cookie("cart") or "[]")
             pid = query.get("id", [""])[0]
-            if pid in cart:
-                cart.remove(pid)
-            self.send_response(302)
-            self.send_header("Location", "/cart")
-            self.send_header("Set-Cookie", f"cart={json.dumps(cart)}; Path=/")
-            self.end_headers()
+            cart_id = self.get_cookie("cart_id")
+            if cart_id and "carts" in db and cart_id in db["carts"]:
+                if pid in db["carts"][cart_id]:
+                    db["carts"][cart_id].remove(pid)
+                elif pid:
+                    db["carts"][cart_id] = []
+                save_db(db)
+
+            referer = self.headers.get("Referer", "/cart")
+            self.redirect(referer)
 
         elif path == "/cart":
-            cart = json.loads(self.get_cookie("cart") or "[]")
-            items_html, total = "", 0
-            for pid in cart:
-                p = next((x for x in db["products"] if str(x["id"]) == pid), None)
-                if p:
-                    items_html += f"<div style='display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:15px 0;'><span>{html.escape(p['name'])}</span><span>{p['price']:,} <a href='/remove_from_cart?id={p['id']}' style='color:var(--danger); margin-right:10px;'>❌</a></span></div>"
-                    total += p["price"]
+            cart_id = self.get_cookie("cart_id")
+            items, total = get_cart_items(db, cart_id)
+
+            if not items:
+                items_html = "<p style='text-align:center; color:var(--muted);'>سبد خرید خالی است.</p>"
+            else:
+                items_html = ""
+                for item in items:
+                    img = f"<img src='{item['img']}' style='width:60px; height:60px; object-fit:cover; border-radius:8px; margin-left:10px;' loading='lazy'>" if item.get("img") else ""
+                    items_html += f"""
+                    <div style='display:flex; align-items:center; border-bottom:1px solid var(--border); padding:15px 0;'>
+                        {img}
+                        <div style='flex:1;'>
+                            <b>{html.escape(item['name'])}</b> <span style='color:var(--accent); font-weight:bold; font-size:18px;'>× {item['qty']}</span><br>
+                            <span style='color:var(--muted); font-size:14px;'>{item['price']:,} × {item['qty']} = {item['subtotal']:,} تومان</span>
+                        </div>
+                        <a href='/remove_from_cart?id={item["id"]}' style='color:var(--danger); margin-right:10px; font-size:20px; text-decoration:none;'>❌</a>
+                    </div>
+                    """
 
             html_code = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
-                    <h2>سبد خرید</h2><br>{items_html if items_html else '<p>سبد خرید خالی است.</p>'}
+                    <h2>سبد خرید</h2><br>{items_html}
                     <br><div style='display:flex; justify-content:space-between; align-items:center;'><h3>جمع: {total:,} تومان</h3></div>
-                    {f'<a href="/checkout" class="btn" style="margin-top:15px;">ادامه و پرداخت</a>' if items_html else ''}
+                    {f'<a href="/checkout" class="btn" style="margin-top:15px;">ادامه و پرداخت</a>' if items else ''}
                 </div></div>
             </body></html>"""
             self.send_html(html_code)
@@ -328,10 +528,10 @@ class Handler(BaseHTTPRequestHandler):
                 {get_header(st['shop_name'])}
                 <div class='container'><div class='box'>
                     <h2>اطلاعات ارسال</h2><br>
-                    <form method='POST' action='/pay'>
-                        <input type='text' name='name' placeholder='نام و نام خانوادگی' required>
-                        <input type='text' name='phone' placeholder='شماره تماس (فقط عدد)' required>
-                        <textarea name='address' placeholder='آدرس کامل پستی (نام استان و شهر را حتماً بنویسید)' rows='3' required></textarea>
+                    <form method='POST' action='/pay' autocomplete='off'>
+                        <input type='text' name='name' placeholder='نام و نام خانوادگی' required maxlength='100'>
+                        <input type='tel' name='phone' placeholder='شماره تماس (09xxxxxxxxx)' required pattern='09[0-9]{9}' title='شماره موبایل معتبر وارد کنید (مثال: 09123456789)' maxlength='11'>
+                        <textarea name='address' placeholder='آدرس کامل پستی (نام استان و شهر را حتماً بنویسید)' rows='3' required maxlength='500'></textarea>
                         <button type='submit' class='btn'>ثبت و رفتن به پرداخت</button>
                     </form>
                 </div></div>
@@ -361,11 +561,61 @@ class Handler(BaseHTTPRequestHandler):
                     <div style='background:var(--bg); padding:15px; border-radius:8px; margin-bottom:20px;'>
                         <p>شماره کارت:</p><h3 style='letter-spacing:2px;'>{st['card']}</h3><p>به نام: {html.escape(st['owner'])}</p>
                     </div>
-                    <form method='POST' action='/upload_receipt' enctype='multipart/form-data'>
-                        <input type='file' name='receipt' accept='image/*' required style='background:#fff;'>
+                    <form method='POST' action='/upload_receipt' enctype='multipart/form-data' onsubmit="return validateReceipt()">
                         <input type='hidden' name='token' value='{token}'>
+                        <div style='background:#fff; padding:20px; border-radius:12px; border:2px dashed #ccc; margin-bottom:15px;'>
+                            <label style='display:block; margin-bottom:10px; font-weight:bold; color:var(--accent);'>📸 عکس رسید پرداخت:</label>
+                            <input type='file' name='receipt' id='receiptFile' accept='image/jpeg,image/png,image/webp' required onchange='previewReceipt(this)' style='margin-bottom:10px;'>
+                            <div id='receiptPreview'></div>
+                            <p style='font-size:12px; color:var(--muted); margin-top:10px;'>فرمت‌های مجاز: JPG, PNG, WEBP (حداکثر 5 مگابایت)</p>
+                            <div id='receiptError' style='color:var(--danger); font-weight:bold; margin-top:10px; display:none;'></div>
+                        </div>
                         <button type='submit' class='btn'>ارسال رسید</button>
                     </form>
+                    <script>
+                        function previewReceipt(input) {{
+                            const preview = document.getElementById('receiptPreview');
+                            const error = document.getElementById('receiptError');
+                            preview.innerHTML = '';
+                            error.style.display = 'none';
+                            
+                            if (input.files && input.files[0]) {{
+                                const file = input.files[0];
+                                
+                                // بررسی حجم
+                                if (file.size > 5 * 1024 * 1024) {{
+                                    error.textContent = '❌ حجم فایل بیشتر از 5 مگابایت است';
+                                    error.style.display = 'block';
+                                    input.value = '';
+                                    return;
+                                }}
+                                
+                                // بررسی نوع
+                                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {{
+                                    error.textContent = '❌ فرمت فایل باید JPG، PNG یا WEBP باشد';
+                                    error.style.display = 'block';
+                                    input.value = '';
+                                    return;
+                                }}
+                                
+                                const reader = new FileReader();
+                                reader.onload = function(e) {{
+                                    preview.innerHTML = '<img src="' + e.target.result + '" style="max-width:200px; border-radius:8px; margin-top:10px;">';
+                                }};
+                                reader.readAsDataURL(file);
+                            }}
+                        }}
+                        
+                        function validateReceipt() {{
+                            const file = document.getElementById('receiptFile').files[0];
+                            if (!file) {{
+                                document.getElementById('receiptError').textContent = '❌ لطفاً عکس رسید را انتخاب کنید';
+                                document.getElementById('receiptError').style.display = 'block';
+                                return false;
+                            }}
+                            return true;
+                        }}
+                    </script>
                 </div></div>
             </body></html>"""
             self.send_html(html_code)
@@ -391,7 +641,7 @@ class Handler(BaseHTTPRequestHandler):
                 <div class='container'><div class='box'>
                     <h2>وضعیت سفارش</h2>
                     <p style='font-size:14px; color:var(--muted); margin-bottom:15px;'>(برای مشاهده وضعیت خرید، شماره‌ای که موقع خرید وارد کردید را وارد نمایید)</p>
-                    <form method='GET' action='/status'><input type='text' name='phone' placeholder='شماره تلفن خود را وارد کنید' required><button type='submit' class='btn'>مشاهده وضعیت</button></form>
+                    <form method='GET' action='/status'><input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required pattern='09[0-9]{9}'><button type='submit' class='btn'>مشاهده وضعیت</button></form>
                     {res}
                 </div></div>
             </body></html>"""
@@ -405,7 +655,7 @@ class Handler(BaseHTTPRequestHandler):
                     <div class='container'><div class='box'>
                         <h2>ورود به پشتیبانی</h2>
                         <form method='GET' action='/chat_login'>
-                            <input type='text' name='phone' placeholder='شماره تلفن خود را وارد کنید' required>
+                            <input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required pattern='09[0-9]{9}'>
                             <button type='submit' class='btn'>ورود به چت</button>
                         </form>
                     </div></div>
@@ -426,7 +676,7 @@ class Handler(BaseHTTPRequestHandler):
                     <p style='font-size:13px; color:var(--muted); margin-bottom:10px;'>پیام‌ها بعد از {CHAT_EXPIRE_DAYS} روز به‌طور خودکار پاک می‌شوند</p>
                     <div class='chat-box' id='chatBox'>{chats_html if chats_html else '<p style="text-align:center;">پیامی نیست.</p>'}</div>
                     <form method='POST' action='/send_chat' style='display:flex;gap:10px;'>
-                        <input type='text' name='msg' placeholder='پیام...' required style='flex:1;margin:0;'>
+                        <input type='text' name='msg' placeholder='پیام...' required maxlength='500' style='flex:1;margin:0;'>
                         <button type='submit' class='btn' style='width:auto;'>ارسال</button>
                     </form>
                 </div></div>
@@ -436,18 +686,33 @@ class Handler(BaseHTTPRequestHandler):
 
         elif path == "/chat_login":
             phone = query.get("phone", [""])[0]
+            if not is_valid_phone(phone):
+                return self.redirect("/chat?error=invalid_phone")
             self.send_response(302)
             self.send_header("Location", "/chat")
-            self.send_header("Set-Cookie", f"chat_id={phone}; Path=/")
+            self.send_header("Set-Cookie", f"chat_id={phone}; Path=/; HttpOnly; SameSite=Lax")
             self.end_headers()
 
+        elif path == "/api/cart_summary":
+            cart_id = self.get_cookie("cart_id")
+            items, total = get_cart_items(db, cart_id)
+            count = sum(item["qty"] for item in items)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "items": items,
+                "total": total,
+                "count": count
+            }, ensure_ascii=False).encode('utf-8'))
+
         elif path == "/admin":
-            if "admin_auth=yes" not in self.headers.get("Cookie", ""):
+            if self.get_cookie("admin_auth") != "yes":
                 html_code = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
                     <div class='container' style='max-width:400px; margin-top:50px;'><div class='box'>
-                        <h2 style='text-align:center;'>ورود مدیر</h2>
-                        <form method='POST' action='/login'>
-                            <input type='password' name='password' placeholder='رمز عبور' required>
+                        <h2 style='text-align:center;'>🔒 ورود مدیر</h2>
+                        <form method='POST' action='/login' autocomplete='off'>
+                            <input type='password' name='password' placeholder='رمز عبور' required maxlength='100'>
                             <button type='submit' class='btn'>ورود</button>
                         </form>
                     </div></div>
@@ -472,11 +737,10 @@ class Handler(BaseHTTPRequestHandler):
                 if o["status"] == "لغو شده":
                     cancel_form = f"<p style='color:var(--danger); margin-top:10px;'><b>دلیل لغو:</b> {html.escape(o.get('cancel_reason', ''))}</p>"
                 else:
-                    cancel_form = f"<form method='GET' action='/admin/cancel/{o['id']}' style='margin-top:10px; display:flex; gap:10px;'><input type='text' name='reason' placeholder='دلیل لغو سفارش...' required style='margin:0;'><button type='submit' class='btn btn-danger' style='width:auto;'>لغو</button></form>"
+                    cancel_form = f"<form method='GET' action='/admin/cancel/{o['id']}' style='margin-top:10px; display:flex; gap:10px;'><input type='text' name='reason' placeholder='دلیل لغو سفارش...' required maxlength='200' style='margin:0;'><button type='submit' class='btn btn-danger' style='width:auto;'>لغو</button></form>"
 
-                receipt_html = f"<div style='margin-top:10px;'><b>رسید پرداخت:</b><br><img src='{o['receipt']}' style='max-width:200px; border-radius:8px; border:1px solid #ccc; margin-top:5px;'></div>" if o.get("receipt") else "<p style='color:#888; margin-top:10px;'>رسیدی آپلود نشده است.</p>"
+                receipt_html = f"<div style='margin-top:10px;'><b>رسید پرداخت:</b><br><img src='{o['receipt']}' style='max-width:200px; border-radius:8px; border:1px solid #ccc; margin-top:5px;' loading='lazy'></div>" if o.get("receipt") else "<p style='color:#ef4444; margin-top:10px; font-weight:bold;'>⚠️ رسیدی آپلود نشده است!</p>"
 
-                # لیست محصولات سفارش
                 items_html = ""
                 items = o.get("items", [])
                 total_qty = 0
@@ -487,7 +751,7 @@ class Handler(BaseHTTPRequestHandler):
                         qty = item.get("qty", 1)
                         total_qty += qty
                         subtotal = item.get("subtotal", item.get("price", 0) * qty)
-                        img_tag = f"<img src='{item.get('img','')}' style='width:40px; height:40px; object-fit:cover; border-radius:5px; margin-left:10px; vertical-align:middle;'>" if item.get("img") else ""
+                        img_tag = f"<img src='{item.get('img','')}' style='width:40px; height:40px; object-fit:cover; border-radius:5px; margin-left:10px; vertical-align:middle;' loading='lazy'>" if item.get("img") else ""
                         items_html += f"""
                         <div style='display:flex; align-items:center; padding:8px; border-bottom:1px solid var(--border);'>
                             {img_tag}
@@ -526,7 +790,6 @@ class Handler(BaseHTTPRequestHandler):
                 </div>
                 """
 
-            # بخش چت‌ها
             chats_html = ""
             grouped_chats = {}
             for c in db["chats"]:
@@ -570,7 +833,7 @@ class Handler(BaseHTTPRequestHandler):
                             reply = (
                                 f"<div style='color:var(--accent); font-size:14px; margin-top:5px; padding:8px; background:var(--surface); border-radius:6px;'><b>پاسخ شما:</b> {html.escape(c['reply'])}</div>"
                                 if c.get("reply")
-                                else f"<form method='POST' action='/admin/reply' style='display:flex; gap:10px; margin-top:10px;'><input type='hidden' name='idx' value='{c['id']}'><input type='text' name='reply' placeholder='پاسخ...' required style='margin:0;'><button type='submit' class='btn' style='width:auto; padding:8px 15px;'>ارسال</button></form>"
+                                else f"<form method='POST' action='/admin/reply' style='display:flex; gap:10px; margin-top:10px;'><input type='hidden' name='idx' value='{c['id']}'><input type='text' name='reply' placeholder='پاسخ...' required maxlength='500' style='margin:0;'><button type='submit' class='btn' style='width:auto; padding:8px 15px;'>ارسال</button></form>"
                             )
 
                             chats_html += f"""
@@ -585,7 +848,6 @@ class Handler(BaseHTTPRequestHandler):
                             """
                     chats_html += "</div>"
 
-            # هشدار پر شدن دیتابیس
             db_size_bytes = len(json.dumps(db, ensure_ascii=False).encode('utf-8'))
             db_size_kb = db_size_bytes / 1024
             db_percent = min(100, int(db_size_bytes / (1024 * 1024) * 100))
@@ -616,7 +878,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 warning_banner = f"""
                 <div style='background:#10b981; color:white; padding:12px; border-radius:12px; margin-bottom:20px; text-align:center;'>
-                    <p style='font-size:15px; margin:0;'>✅ فضای دیتابیس: {db_size_kb:.0f} کیلوبایت از ۱۰۲۴ کیلوبایت ({db_percent}%) — وضعیت خوب</p>
+                    <p style='font-size:15px; margin:0;'>✅ فضای دیتابیس: {db_size_kb:.0f} کیلوبایت از 1024 کیلوبایت ({db_percent}%) — وضعیت خوب</p>
                 </div>
                 """
 
@@ -626,12 +888,12 @@ class Handler(BaseHTTPRequestHandler):
                     {warning_banner}
                     <div class='box'><h2>افزودن محصول</h2>
                         <form method='POST' action='/admin/add' enctype='multipart/form-data'>
-                            <input type='text' name='name' placeholder='نام' required>
-                            <input type='number' name='price' placeholder='قیمت' required>
-                            <input type='number' name='stock' placeholder='موجودی' required>
-                            <input type='text' name='desc' placeholder='توضیحات' required>
+                            <input type='text' name='name' placeholder='نام' required maxlength='100'>
+                            <input type='number' name='price' placeholder='قیمت' required min='1000'>
+                            <input type='number' name='stock' placeholder='موجودی' required min='0'>
+                            <input type='text' name='desc' placeholder='توضیحات' required maxlength='500'>
                             <select name='category'><option>مردانه</option><option>زنانه</option><option>بچه گانه</option><option>اکسسوری</option></select>
-                            <input type='file' name='img' accept='image/*' required>
+                            <input type='file' name='img' accept='image/jpeg,image/png,image/webp' required>
                             <button type='submit' class='btn'>افزودن</button>
                         </form><div style='margin-top:20px;'>{prods}</div>
                     </div>
@@ -639,17 +901,17 @@ class Handler(BaseHTTPRequestHandler):
                     <div class='box'><h2>💬 چت‌ها</h2>{chats_html}</div>
                     <div class='box'><h2>تنظیمات و تبلیغات</h2>
                         <form method='POST' action='/admin/settings' enctype='multipart/form-data'>
-                            <input type='text' name='name' value='{html.escape(st['shop_name'])}' placeholder='نام فروشگاه'>
-                            <input type='text' name='phone' value='{html.escape(st['phone'])}' placeholder='تلفن فروشگاه'>
-                            <input type='text' name='address' value='{html.escape(st['address'])}' placeholder='آدرس فروشگاه'>
-                            <input type='text' name='card' value='{html.escape(st['card'])}' placeholder='شماره کارت'>
-                            <input type='text' name='owner' value='{html.escape(st['owner'])}' placeholder='نام صاحب کارت'>
-                            <input type='number' name='pin' value='{st['post_in']}' placeholder='هزینه پست داخل استان'>
-                            <input type='number' name='pout' value='{st['post_out']}' placeholder='هزینه پست خارج استان'>
+                            <input type='text' name='name' value='{html.escape(st['shop_name'])}' placeholder='نام فروشگاه' maxlength='50'>
+                            <input type='text' name='phone' value='{html.escape(st['phone'])}' placeholder='تلفن فروشگاه' maxlength='20'>
+                            <input type='text' name='address' value='{html.escape(st['address'])}' placeholder='آدرس فروشگاه' maxlength='200'>
+                            <input type='text' name='card' value='{html.escape(st['card'])}' placeholder='شماره کارت' maxlength='20'>
+                            <input type='text' name='owner' value='{html.escape(st['owner'])}' placeholder='نام صاحب کارت' maxlength='100'>
+                            <input type='number' name='pin' value='{st['post_in']}' placeholder='هزینه پست داخل استان' min='0'>
+                            <input type='number' name='pout' value='{st['post_out']}' placeholder='هزینه پست خارج استان' min='0'>
                             <hr style='margin:20px 0; border:0; border-top:1px solid var(--border);'>
-                            <input type='text' name='ad_text' value='{html.escape(st.get("ad_text", ""))}' placeholder='متن تبلیغات'>
+                            <input type='text' name='ad_text' value='{html.escape(st.get("ad_text", ""))}' placeholder='متن تبلیغات' maxlength='200'>
                             <label style='display:block; margin-bottom:5px; font-size:14px;'>عکس تبلیغات:</label>
-                            <input type='file' name='ad_img' accept='image/*'>
+                            <input type='file' name='ad_img' accept='image/jpeg,image/png,image/webp'>
                             <button type='submit' class='btn'>ذخیره تنظیمات</button>
                         </form>
                         <form method='POST' action='/admin/delete_ad' style='margin-top:10px;'>
@@ -724,68 +986,75 @@ class Handler(BaseHTTPRequestHandler):
         db = load_db()
 
         if path == "/login":
-            if parse_qs(raw.decode()).get("password", [""])[0] == ADMIN_PASSWORD:
+            ip = get_client_ip(self)
+            
+            # Rate limiting
+            if not check_rate_limit(ip):
+                return self.send_html("<div class='box' style='text-align:center;'><h2 style='color:var(--danger)'>🚫 تلاش‌های زیاد!</h2><p>لطفاً 5 دقیقه صبر کنید و دوباره تلاش کنید.</p></div>")
+            
+            password = parse_qs(raw.decode()).get("password", [""])[0]
+            
+            if password == ADMIN_PASSWORD:
+                clear_login_attempts(ip)
+                # توکن session امن
+                session_token = secrets.token_urlsafe(32)
                 self.send_response(302)
                 self.send_header("Location", "/admin")
-                self.send_header("Set-Cookie", "admin_auth=yes; Path=/")
+                self.send_header("Set-Cookie", f"admin_auth=yes; Path=/; HttpOnly; SameSite=Strict")
+                self.send_header("Set-Cookie", f"admin_session={session_token}; Path=/; HttpOnly; SameSite=Strict")
                 self.end_headers()
             else:
-                self.send_html("<div class='box' style='text-align:center;'><h2 style='color:var(--danger)'>رمز اشتباه است!</h2><a href='/admin'>تلاش مجدد</a></div>")
+                record_login_attempt(ip)
+                attempts_left = MAX_LOGIN_ATTEMPTS - len(login_attempts.get(ip, []))
+                self.send_html(f"<div class='box' style='text-align:center;'><h2 style='color:var(--danger)'>رمز اشتباه!</h2><p>تلاش‌های باقی‌مانده: {attempts_left}</p><a href='/admin'>تلاش مجدد</a></div>")
 
         elif path == "/pay":
             data = parse_qs(raw.decode())
-            phone = data.get("phone", [""])[0]
-            if not phone.isdigit():
-                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! شماره تلفن باید فقط شامل عدد باشد.</h2><br><a href='/checkout'>بازگشت و اصلاح اطلاعات</a></body></html>")
+            phone = data.get("phone", [""])[0].strip()
+            name = data.get("name", [""])[0].strip()
+            address = data.get("address", [""])[0].strip()
+            
+            # اعتبارسنجی کامل
+            if not is_valid_phone(phone):
+                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! شماره تلفن باید با 09 شروع شود و 11 رقم باشد.</h2><br><a href='/checkout'>بازگشت و اصلاح اطلاعات</a></body></html>")
+            
+            if not name or len(name) > 100:
+                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! نام معتبر وارد کنید.</h2><br><a href='/checkout'>بازگشت</a></body></html>")
+            
+            if not address or len(address) < 10:
+                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! آدرس کامل وارد کنید.</h2><br><a href='/checkout'>بازگشت</a></body></html>")
 
-            cart = json.loads(self.get_cookie("cart") or "[]")
-            if not cart:
+            cart_id = self.get_cookie("cart_id")
+            items, total = get_cart_items(db, cart_id)
+
+            if not items:
                 return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! سبد خرید شما خالی است.</h2><br><a href='/'>بازگشت به فروشگاه</a></body></html>")
 
-            total = 0
-            valid_cart = []
-            for pid in cart:
-                p = next((x for x in db["products"] if str(x["id"]) == pid), None)
-                if p and p["stock"] > 0:
-                    total += p["price"]
-                    p["stock"] -= 1
-                    valid_cart.append(pid)
+            # چک موجودی
+            for item in items:
+                p = next((x for x in db["products"] if str(x["id"]) == str(item["id"])), None)
+                if not p or p["stock"] < item["qty"]:
+                    return self.send_html(f"<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! موجودی {html.escape(item['name'])} کافی نیست.</h2><br><a href='/cart'>بازگشت به سبد</a></body></html>")
 
-            if total == 0:
-                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! محصولات موجود در سبد شما موجود نیستند.</h2><br><a href='/cart'>بازگشت به سبد</a></body></html>")
+            # کم کردن موجودی
+            for item in items:
+                for p in db["products"]:
+                    if str(p["id"]) == str(item["id"]):
+                        p["stock"] -= item["qty"]
 
-            address = data["address"][0]
             post = calculate_post_price(address, db["settings"])
 
             token = uuid.uuid4().hex[:8]
-
-            ordered_items = []
-            product_count = {}
-            for pid in valid_cart:
-                product_count[pid] = product_count.get(pid, 0) + 1
-
-            for pid, qty in product_count.items():
-                p = next((x for x in db["products"] if str(x["id"]) == pid), None)
-                if p:
-                    ordered_items.append({
-                        "id": p["id"],
-                        "name": p["name"],
-                        "price": p["price"],
-                        "qty": qty,
-                        "subtotal": p["price"] * qty,
-                        "img": p.get("img", "")
-                    })
-
             db["orders"].append({
                 "id": int(time.time() * 1000),
                 "token": token,
-                "name": data["name"][0],
+                "name": name,
                 "phone": phone,
                 "address": address,
                 "total": total + post,
                 "items_total": total,
-                "items": ordered_items,
-                "product_ids": valid_cart,
+                "items": items,
+                "product_ids": [item["id"] for item in items for _ in range(item["qty"])],
                 "city": "داخل استان" if post == db["settings"]["post_in"] else "خارج استان",
                 "status": "در انتظار تایید",
                 "receipt": "",
@@ -795,74 +1064,175 @@ class Handler(BaseHTTPRequestHandler):
             self.redirect(f"/pay_info?token={token}")
 
         elif path == "/upload_receipt":
-            boundary = self.headers.get('Content-Type').split("boundary=")[1].encode()
+            # ═══════════════ اعتبارسنجی کامل رسید ═══════════════
+            ctype = self.headers.get('Content-Type', '')
+            if 'multipart/form-data' not in ctype:
+                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! درخواست نامعتبر.</h2><br><a href='/'>بازگشت</a></body></html>")
+            
+            boundary = ctype.split("boundary=")[1].encode()
             parts = raw.split(b'--' + boundary)
-            token, img_url = "", ""
+            
+            token = ""
+            img_bytes = None
+            filename = ""
+            
             for x in parts:
                 if b'filename="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
-                    img_url = upload_image_to_github(body.rstrip(b'\r\n'), max_dim=700, quality=60)
+                    img_bytes = body.rstrip(b'\r\n')
+                    # گرفتن اسم فایل
+                    try:
+                        filename = h.split(b'filename="')[1].split(b'"')[0].decode()
+                    except:
+                        filename = ""
                 elif b'name="token"' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
                     token = body.rstrip(b'\r\n').decode()
-
+            
+            # ۱. چک اینکه فایل ارسال شده
+            if not img_bytes or len(img_bytes) == 0:
+                return self.send_html("""
+                <html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
+                <body style='text-align:center; padding:50px; font-family:Tahoma; background:#f8fafc;'>
+                    <div style='max-width:500px; margin:auto; background:white; padding:30px; border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.1);'>
+                        <h1 style='color:#ef4444; font-size:60px; margin:0;'>❌</h1>
+                        <h2 style='color:#ef4444;'>خطا! عکس رسید ارسال نشد</h2>
+                        <p>لطفاً یک عکس از رسید پرداخت انتخاب کنید.</p>
+                        <br>
+                        <a href='/pay_info?token=""" + token + """' style='display:inline-block; padding:12px 30px; background:#d97706; color:white; text-decoration:none; border-radius:8px; font-weight:bold;'>بازگشت و انتخاب مجدد</a>
+                    </div>
+                </body></html>
+                """)
+            
+            # ۲. چک اینکه فایل واقعاً عکسه
+            is_valid, result = is_valid_image(img_bytes)
+            if not is_valid:
+                return self.send_html(f"""
+                <html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
+                <body style='text-align:center; padding:50px; font-family:Tahoma; background:#f8fafc;'>
+                    <div style='max-width:500px; margin:auto; background:white; padding:30px; border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.1);'>
+                        <h1 style='color:#ef4444; font-size:60px; margin:0;'>❌</h1>
+                        <h2 style='color:#ef4444;'>خطا! فایل معتبر نیست</h2>
+                        <p><b>مشکل:</b> {result}</p>
+                        <p>لطفاً یک عکس واقعی از رسید پرداخت (JPG، PNG یا WEBP) آپلود کنید.</p>
+                        <br>
+                        <a href='/pay_info?token={token}' style='display:inline-block; padding:12px 30px; background:#d97706; color:white; text-decoration:none; border-radius:8px; font-weight:bold;'>بازگشت و انتخاب مجدد</a>
+                    </div>
+                </body></html>
+                """)
+            
+            # ۳. آپلود به گیت‌هاب
+            img_url = upload_image_to_github(img_bytes, max_dim=700, quality=60)
+            
+            if not img_url:
+                return self.send_html(f"""
+                <html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
+                <body style='text-align:center; padding:50px; font-family:Tahoma; background:#f8fafc;'>
+                    <div style='max-width:500px; margin:auto; background:white; padding:30px; border-radius:15px;'>
+                        <h1 style='color:#ef4444; font-size:60px; margin:0;'>❌</h1>
+                        <h2 style='color:#ef4444;'>خطا در ذخیره‌سازی</h2>
+                        <p>مشکلی در آپلود عکس پیش آمد. لطفاً دوباره تلاش کنید.</p>
+                        <br>
+                        <a href='/pay_info?token={token}' style='display:inline-block; padding:12px 30px; background:#d97706; color:white; text-decoration:none; border-radius:8px; font-weight:bold;'>تلاش مجدد</a>
+                    </div>
+                </body></html>
+                """)
+            
+            # ۴. ذخیره در سفارش
+            found = False
             for o in db["orders"]:
                 if o["token"] == token:
                     o["receipt"] = img_url
+                    found = True
+            
+            if not found:
+                return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! سفارش پیدا نشد.</h2><br><a href='/'>بازگشت</a></body></html>")
+            
             save_db(db)
-
+            
+            # ۵. خالی کردن سبد
+            cart_id = self.get_cookie("cart_id")
+            if cart_id and "carts" in db and cart_id in db["carts"]:
+                db["carts"][cart_id] = []
+                save_db(db)
+            
             self.send_response(302)
             self.send_header("Location", "/")
-            self.send_header("Set-Cookie", "cart=; Max-Age=0; Path=/")
+            self.send_header("Set-Cookie", "cart_id=; Max-Age=0; Path=/")
             self.end_headers()
 
         elif path == "/send_chat":
             user_id = self.get_cookie("chat_id")
+            if not user_id:
+                return self.redirect("/chat")
             data = parse_qs(raw.decode())
+            msg = data.get("msg", [""])[0].strip()
+            if not msg or len(msg) > 500:
+                return self.redirect("/chat?error=invalid_msg")
             db["chats"].append({
                 "id": int(time.time() * 1000),
                 "user_id": user_id,
-                "msg": data["msg"][0],
+                "msg": msg,
                 "reply": ""
             })
             save_db(db)
             self.redirect("/chat")
 
         elif path == "/admin/add":
+            if self.get_cookie("admin_auth") != "yes":
+                return self.redirect("/admin")
+            
             boundary = self.headers.get('Content-Type').split("boundary=")[1].encode()
             parts = raw.split(b'--' + boundary)
-            fd, img_url = {}, ""
+            fd, img_bytes = {}, None
             for x in parts:
                 if b'filename="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
-                    img_url = upload_image_to_github(body.rstrip(b'\r\n'), max_dim=900, quality=75)
+                    img_bytes = body.rstrip(b'\r\n')
                 elif b'name="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
                     fd[h.split(b'name="')[1].split(b'"')[0].decode()] = body.rstrip(b'\r\n').decode('utf-8', errors='ignore')
 
+            # اعتبارسنجی
+            if not img_bytes:
+                return self.send_html("<div class='box'><h2 style='color:red;'>خطا! عکس محصول ارسال نشد.</h2><a href='/admin'>بازگشت</a></div>")
+            
+            is_valid, result = is_valid_image(img_bytes)
+            if not is_valid:
+                return self.send_html(f"<div class='box'><h2 style='color:red;'>خطا! عکس معتبر نیست: {result}</h2><a href='/admin'>بازگشت</a></div>")
+
             try:
                 price = int(fd.get("price", 0))
+                if price < 1000:
+                    price = 1000
             except:
-                price = 0
+                price = 1000
             try:
                 stock = int(fd.get("stock", 0))
+                if stock < 0:
+                    stock = 0
             except:
                 stock = 0
 
+            img_url = upload_image_to_github(img_bytes, max_dim=900, quality=75)
+            
             nid = int(time.time() * 1000)
             db["products"].append({
                 "id": nid,
-                "name": fd.get("name"),
-                "desc_text": fd.get("desc"),
+                "name": fd.get("name", "")[:100],
+                "desc_text": fd.get("desc", "")[:500],
                 "price": price,
                 "stock": stock,
-                "category": fd.get("category"),
+                "category": fd.get("category", "مردانه"),
                 "img": img_url
             })
             save_db(db)
             self.redirect("/admin")
 
         elif path == "/admin/settings":
+            if self.get_cookie("admin_auth") != "yes":
+                return self.redirect("/admin")
+            
             boundary = self.headers.get('Content-Type').split("boundary=")[1].encode()
             parts = raw.split(b'--' + boundary)
             fd, img_url = {}, ""
@@ -870,45 +1240,54 @@ class Handler(BaseHTTPRequestHandler):
                 if b'filename="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
                     if body.strip():
-                        img_url = upload_image_to_github(body.rstrip(b'\r\n'), max_dim=900, quality=75)
+                        img_bytes = body.rstrip(b'\r\n')
+                        is_valid, _ = is_valid_image(img_bytes)
+                        if is_valid:
+                            img_url = upload_image_to_github(img_bytes, max_dim=900, quality=75)
                 elif b'name="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
                     fd[h.split(b'name="')[1].split(b'"')[0].decode()] = body.rstrip(b'\r\n').decode('utf-8', errors='ignore')
 
-            db["settings"]["shop_name"] = fd.get("name", db["settings"]["shop_name"])
-            db["settings"]["phone"] = fd.get("phone", db["settings"]["phone"])
-            db["settings"]["address"] = fd.get("address", db["settings"]["address"])
-            db["settings"]["card"] = fd.get("card", db["settings"]["card"])
-            db["settings"]["owner"] = fd.get("owner", db["settings"]["owner"])
+            db["settings"]["shop_name"] = fd.get("name", db["settings"]["shop_name"])[:50]
+            db["settings"]["phone"] = fd.get("phone", db["settings"]["phone"])[:20]
+            db["settings"]["address"] = fd.get("address", db["settings"]["address"])[:200]
+            db["settings"]["card"] = fd.get("card", db["settings"]["card"])[:20]
+            db["settings"]["owner"] = fd.get("owner", db["settings"]["owner"])[:100]
 
             try:
-                db["settings"]["post_in"] = int(fd.get("pin", db["settings"]["post_in"]))
+                db["settings"]["post_in"] = max(0, int(fd.get("pin", db["settings"]["post_in"])))
             except:
                 pass
             try:
-                db["settings"]["post_out"] = int(fd.get("pout", db["settings"]["post_out"]))
+                db["settings"]["post_out"] = max(0, int(fd.get("pout", db["settings"]["post_out"])))
             except:
                 pass
 
-            db["settings"]["ad_text"] = fd.get("ad_text", "")
+            db["settings"]["ad_text"] = fd.get("ad_text", "")[:200]
             if img_url:
                 db["settings"]["ad_img"] = img_url
             save_db(db)
             self.redirect("/admin")
 
         elif path == "/admin/delete_ad":
+            if self.get_cookie("admin_auth") != "yes":
+                return self.redirect("/admin")
             db["settings"]["ad_text"] = ""
             db["settings"]["ad_img"] = ""
             save_db(db)
             self.redirect("/admin")
 
         elif path == "/admin/reply":
+            if self.get_cookie("admin_auth") != "yes":
+                return self.redirect("/admin")
             data = parse_qs(raw.decode())
             idx = int(data.get("idx", ["0"])[0])
-            for c in db["chats"]:
-                if c["id"] == idx:
-                    c["reply"] = data.get("reply", [""])[0]
-            save_db(db)
+            reply = data.get("reply", [""])[0].strip()[:500]
+            if reply:
+                for c in db["chats"]:
+                    if c["id"] == idx:
+                        c["reply"] = reply
+                save_db(db)
             self.redirect("/admin")
 
 if __name__ == "__main__":
