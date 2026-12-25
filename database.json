@@ -95,12 +95,39 @@
             "name": "چهارخونه",
             "desc_text": "جوراب چهارخونه مردانه کیفیت عالی",
             "price": 288000,
-            "stock": 4,
+            "stock": 3,
             "category": "مردانه",
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_462dc9a29e11.jpg"
         }
     ],
-    "orders": [],
+    "orders": [
+        {
+            "id": 1798208901685,
+            "token": "1175159f",
+            "name": "خدیجه نعمتی",
+            "phone": "09159860683",
+            "address": "خراسان شمالی شهرستان فاروج خیابان عدالت کوچه بن بست عدالت ۹",
+            "total": 338000,
+            "items_total": 288000,
+            "items": [
+                {
+                    "id": 1798019755183,
+                    "name": "چهارخونه",
+                    "price": 288000,
+                    "qty": 1,
+                    "subtotal": 288000,
+                    "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_462dc9a29e11.jpg"
+                }
+            ],
+            "product_ids": [
+                1798019755183
+            ],
+            "city": "داخل استان",
+            "status": "در انتظار تایید",
+            "receipt": "",
+            "cancel_reason": ""
+        }
+    ],
     "chats": [],
     "settings": {
         "shop_name": "joorvajoor",
