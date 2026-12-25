@@ -530,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
                     <h2>اطلاعات ارسال</h2><br>
                     <form method='POST' action='/pay' autocomplete='off'>
                         <input type='text' name='name' placeholder='نام و نام خانوادگی' required maxlength='100'>
-                        <input type='tel' name='phone' placeholder='شماره تماس (09xxxxxxxxx)' required pattern='09[0-9]{9}' title='شماره موبایل معتبر وارد کنید (مثال: 09123456789)' maxlength='11'>
+                        <input type='tel' name='phone' placeholder='شماره تماس (09xxxxxxxxx)' required maxlength='11' inputmode='numeric'>
                         <textarea name='address' placeholder='آدرس کامل پستی (نام استان و شهر را حتماً بنویسید)' rows='3' required maxlength='500'></textarea>
                         <button type='submit' class='btn'>ثبت و رفتن به پرداخت</button>
                     </form>
