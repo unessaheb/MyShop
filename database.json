@@ -100,34 +100,7 @@
             "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_462dc9a29e11.jpg"
         }
     ],
-    "orders": [
-        {
-            "id": 1798206134614,
-            "token": "25cceabd",
-            "name": "kfgugkfjhghghg",
-            "phone": "09301027709",
-            "address": "fhggfr7vrcyfgfhggf",
-            "total": 267000,
-            "items_total": 187000,
-            "items": [
-                {
-                    "id": 1798018720589,
-                    "name": "نیم ساق",
-                    "price": 187000,
-                    "qty": 1,
-                    "subtotal": 187000,
-                    "img": "https://raw.githubusercontent.com/unessaheb/MyShop/main/images/img_d6f83edcffdc.jpg"
-                }
-            ],
-            "product_ids": [
-                1798018720589
-            ],
-            "city": "خارج استان",
-            "status": "لغو شده",
-            "receipt": "",
-            "cancel_reason": "kkljlj';'"
-        }
-    ],
+    "orders": [],
     "chats": [],
     "settings": {
         "shop_name": "joorvajoor",
