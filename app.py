@@ -9,7 +9,6 @@ import time
 import html
 import io
 import re
-import hashlib
 import secrets
 from PIL import Image
 
@@ -24,16 +23,14 @@ HEADERS = {"Authorization": f"token {GITHUB_TOKEN}", "Accept": "application/vnd.
 CHAT_EXPIRE_DAYS = 14
 
 # ═══════════════ امنیت: Rate Limiting ═══════════════
-login_attempts = {}  # {ip: [(timestamp, ...)]}
+login_attempts = {}
 MAX_LOGIN_ATTEMPTS = 5
-LOGIN_WINDOW_SECONDS = 300  # 5 دقیقه
+LOGIN_WINDOW_SECONDS = 300
 
 def check_rate_limit(ip):
-    """بررسی محدودیت تلاش ورود"""
     now = time.time()
     if ip not in login_attempts:
         login_attempts[ip] = []
-    # پاک کردن تلاش‌های قدیمی
     login_attempts[ip] = [t for t in login_attempts[ip] if now - t < LOGIN_WINDOW_SECONDS]
     if len(login_attempts[ip]) >= MAX_LOGIN_ATTEMPTS:
         return False
@@ -49,7 +46,6 @@ def clear_login_attempts(ip):
         del login_attempts[ip]
 
 def get_client_ip(handler):
-    """گرفتن IP کاربر (با پشتیبانی از proxy)"""
     forwarded = handler.headers.get("X-Forwarded-For", "")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -57,25 +53,17 @@ def get_client_ip(handler):
 
 # ═══════════════ اعتبارسنجی ورودی ═══════════════
 def is_valid_phone(phone):
-    """شماره تلفن ایرانی: ۱۱ رقم، با ۰۹ شروع بشه"""
     phone = phone.strip().replace(" ", "").replace("-", "")
     return bool(re.match(r"^09\d{9}$", phone))
 
-def is_valid_email(email):
-    return bool(re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email))
-
 def is_valid_image(file_bytes):
-    """بررسی اینکه فایل واقعاً عکسه (بررسی magic bytes)"""
     if len(file_bytes) < 100:
         return False, "فایل خیلی کوچکه"
-    if len(file_bytes) > 5 * 1024 * 1024:  # 5 مگابایت
+    if len(file_bytes) > 5 * 1024 * 1024:
         return False, "حجم فایل بیشتر از 5 مگابایت است"
-    
-    # بررسی magic bytes
     try:
         img = Image.open(io.BytesIO(file_bytes))
-        img.verify()  # بررسی صحت
-        # برگردوندن به حالت اول
+        img.verify()
         img = Image.open(io.BytesIO(file_bytes))
         if img.format not in ("JPEG", "PNG", "WEBP", "GIF"):
             return False, "فرمت فایل پشتیبانی نمی‌شه (فقط JPG/PNG/WEBP)"
@@ -374,12 +362,10 @@ def get_header(shop_name):
 class Handler(BaseHTTPRequestHandler):
     def send_html(self, html_code, status=200):
         self.send_response(status)
-        # امنیت: هدرهای CSP
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://raw.githubusercontent.com https://via.placeholder.com; script-src 'self' 'unsafe-inline'")
         self.end_headers()
         self.wfile.write(html_code.encode('utf-8'))
 
@@ -582,7 +568,6 @@ class Handler(BaseHTTPRequestHandler):
                             if (input.files && input.files[0]) {{
                                 const file = input.files[0];
                                 
-                                // بررسی حجم
                                 if (file.size > 5 * 1024 * 1024) {{
                                     error.textContent = '❌ حجم فایل بیشتر از 5 مگابایت است';
                                     error.style.display = 'block';
@@ -590,7 +575,6 @@ class Handler(BaseHTTPRequestHandler):
                                     return;
                                 }}
                                 
-                                // بررسی نوع
                                 if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {{
                                     error.textContent = '❌ فرمت فایل باید JPG، PNG یا WEBP باشد';
                                     error.style.display = 'block';
@@ -641,7 +625,7 @@ class Handler(BaseHTTPRequestHandler):
                 <div class='container'><div class='box'>
                     <h2>وضعیت سفارش</h2>
                     <p style='font-size:14px; color:var(--muted); margin-bottom:15px;'>(برای مشاهده وضعیت خرید، شماره‌ای که موقع خرید وارد کردید را وارد نمایید)</p>
-                    <form method='GET' action='/status'><input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required pattern='09[0-9]{9}'><button type='submit' class='btn'>مشاهده وضعیت</button></form>
+                    <form method='GET' action='/status'><input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required maxlength='11' inputmode='numeric'><button type='submit' class='btn'>مشاهده وضعیت</button></form>
                     {res}
                 </div></div>
             </body></html>"""
@@ -655,7 +639,7 @@ class Handler(BaseHTTPRequestHandler):
                     <div class='container'><div class='box'>
                         <h2>ورود به پشتیبانی</h2>
                         <form method='GET' action='/chat_login'>
-                            <input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required pattern='09[0-9]{9}'>
+                            <input type='tel' name='phone' placeholder='شماره تلفن خود را وارد کنید' required maxlength='11' inputmode='numeric'>
                             <button type='submit' class='btn'>ورود به چت</button>
                         </form>
                     </div></div>
@@ -687,7 +671,15 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/chat_login":
             phone = query.get("phone", [""])[0]
             if not is_valid_phone(phone):
-                return self.redirect("/chat?error=invalid_phone")
+                html_code = f"""<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'>{CSS}</head><body>
+                    {get_header(db['settings']['shop_name'])}
+                    <div class='container'><div class='box' style='text-align:center;'>
+                        <h2 style='color:var(--danger);'>❌ شماره نامعتبر</h2>
+                        <p>شماره باید با 09 شروع شود و 11 رقم باشد.</p>
+                        <a href='/chat' class='btn'>بازگشت و تلاش مجدد</a>
+                    </div></div>
+                </body></html>"""
+                return self.send_html(html_code)
             self.send_response(302)
             self.send_header("Location", "/chat")
             self.send_header("Set-Cookie", f"chat_id={phone}; Path=/; HttpOnly; SameSite=Lax")
@@ -988,7 +980,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/login":
             ip = get_client_ip(self)
             
-            # Rate limiting
             if not check_rate_limit(ip):
                 return self.send_html("<div class='box' style='text-align:center;'><h2 style='color:var(--danger)'>🚫 تلاش‌های زیاد!</h2><p>لطفاً 5 دقیقه صبر کنید و دوباره تلاش کنید.</p></div>")
             
@@ -996,7 +987,6 @@ class Handler(BaseHTTPRequestHandler):
             
             if password == ADMIN_PASSWORD:
                 clear_login_attempts(ip)
-                # توکن session امن
                 session_token = secrets.token_urlsafe(32)
                 self.send_response(302)
                 self.send_header("Location", "/admin")
@@ -1014,7 +1004,6 @@ class Handler(BaseHTTPRequestHandler):
             name = data.get("name", [""])[0].strip()
             address = data.get("address", [""])[0].strip()
             
-            # اعتبارسنجی کامل
             if not is_valid_phone(phone):
                 return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! شماره تلفن باید با 09 شروع شود و 11 رقم باشد.</h2><br><a href='/checkout'>بازگشت و اصلاح اطلاعات</a></body></html>")
             
@@ -1030,13 +1019,11 @@ class Handler(BaseHTTPRequestHandler):
             if not items:
                 return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! سبد خرید شما خالی است.</h2><br><a href='/'>بازگشت به فروشگاه</a></body></html>")
 
-            # چک موجودی
             for item in items:
                 p = next((x for x in db["products"] if str(x["id"]) == str(item["id"])), None)
                 if not p or p["stock"] < item["qty"]:
                     return self.send_html(f"<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! موجودی {html.escape(item['name'])} کافی نیست.</h2><br><a href='/cart'>بازگشت به سبد</a></body></html>")
 
-            # کم کردن موجودی
             for item in items:
                 for p in db["products"]:
                     if str(p["id"]) == str(item["id"]):
@@ -1064,7 +1051,6 @@ class Handler(BaseHTTPRequestHandler):
             self.redirect(f"/pay_info?token={token}")
 
         elif path == "/upload_receipt":
-            # ═══════════════ اعتبارسنجی کامل رسید ═══════════════
             ctype = self.headers.get('Content-Type', '')
             if 'multipart/form-data' not in ctype:
                 return self.send_html("<html><body style='text-align:center; padding:50px; font-family:Tahoma;'><h2 style='color:red;'>خطا! درخواست نامعتبر.</h2><br><a href='/'>بازگشت</a></body></html>")
@@ -1080,7 +1066,6 @@ class Handler(BaseHTTPRequestHandler):
                 if b'filename="' in x:
                     h, _, body = x.partition(b'\r\n\r\n')
                     img_bytes = body.rstrip(b'\r\n')
-                    # گرفتن اسم فایل
                     try:
                         filename = h.split(b'filename="')[1].split(b'"')[0].decode()
                     except:
@@ -1089,9 +1074,8 @@ class Handler(BaseHTTPRequestHandler):
                     h, _, body = x.partition(b'\r\n\r\n')
                     token = body.rstrip(b'\r\n').decode()
             
-            # ۱. چک اینکه فایل ارسال شده
             if not img_bytes or len(img_bytes) == 0:
-                return self.send_html("""
+                return self.send_html(f"""
                 <html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'></head>
                 <body style='text-align:center; padding:50px; font-family:Tahoma; background:#f8fafc;'>
                     <div style='max-width:500px; margin:auto; background:white; padding:30px; border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.1);'>
@@ -1099,12 +1083,11 @@ class Handler(BaseHTTPRequestHandler):
                         <h2 style='color:#ef4444;'>خطا! عکس رسید ارسال نشد</h2>
                         <p>لطفاً یک عکس از رسید پرداخت انتخاب کنید.</p>
                         <br>
-                        <a href='/pay_info?token=""" + token + """' style='display:inline-block; padding:12px 30px; background:#d97706; color:white; text-decoration:none; border-radius:8px; font-weight:bold;'>بازگشت و انتخاب مجدد</a>
+                        <a href='/pay_info?token={token}' style='display:inline-block; padding:12px 30px; background:#d97706; color:white; text-decoration:none; border-radius:8px; font-weight:bold;'>بازگشت و انتخاب مجدد</a>
                     </div>
                 </body></html>
                 """)
             
-            # ۲. چک اینکه فایل واقعاً عکسه
             is_valid, result = is_valid_image(img_bytes)
             if not is_valid:
                 return self.send_html(f"""
@@ -1121,7 +1104,6 @@ class Handler(BaseHTTPRequestHandler):
                 </body></html>
                 """)
             
-            # ۳. آپلود به گیت‌هاب
             img_url = upload_image_to_github(img_bytes, max_dim=700, quality=60)
             
             if not img_url:
@@ -1138,7 +1120,6 @@ class Handler(BaseHTTPRequestHandler):
                 </body></html>
                 """)
             
-            # ۴. ذخیره در سفارش
             found = False
             for o in db["orders"]:
                 if o["token"] == token:
@@ -1150,7 +1131,6 @@ class Handler(BaseHTTPRequestHandler):
             
             save_db(db)
             
-            # ۵. خالی کردن سبد
             cart_id = self.get_cookie("cart_id")
             if cart_id and "carts" in db and cart_id in db["carts"]:
                 db["carts"][cart_id] = []
@@ -1193,7 +1173,6 @@ class Handler(BaseHTTPRequestHandler):
                     h, _, body = x.partition(b'\r\n\r\n')
                     fd[h.split(b'name="')[1].split(b'"')[0].decode()] = body.rstrip(b'\r\n').decode('utf-8', errors='ignore')
 
-            # اعتبارسنجی
             if not img_bytes:
                 return self.send_html("<div class='box'><h2 style='color:red;'>خطا! عکس محصول ارسال نشد.</h2><a href='/admin'>بازگشت</a></div>")
             
